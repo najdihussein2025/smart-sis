@@ -83,12 +83,56 @@ Login is bound by BCrypt, about 30 logins per second on this machine, which is i
 
 ## Caveats
 - Same-machine client and server, one run per configuration, no repeats: differences below ~30 % are noise.
-- Small dataset (seeded dev data plus 60-100 load students). Not production volume; not tested with thousands of
-  students, so scaling behaviour with data size is **unmeasured**.
+- Small dataset (seeded dev data plus 60-100 load students) in the sections above; production-size data is in the last section.
 - LocalDB, not the Docker SQL Server container; no network between client and API; Release build, no TLS.
 - Warm cache: students request the same few tables repeatedly. Write paths other than the seat race (grading, attendance,
   payments) and the AI service are not load tested.
 - Earlier exploratory runs (a previous session, `before/after.json`) showed numbers about 10x slower (p50 30-100 ms) and
   an apparent T75 gain; they could not be reproduced under a controlled Release build and were discarded.
-- A requirement target (e.g. NFR response time) is not stated in the repository, so this report gives measurements
-  and does not claim pass/fail against one.
+- A requirement target is not stated in the repository. The runs above give measurements only; the last section
+  tests against a target chosen for T84.
+
+## Production-size data against a stated target (T84, AB#151)
+
+**Target:** p90 under 500 ms per endpoint, 0 % errors. No response-time target is written anywhere in `docs/`
+(PROJECT.md has none), so this one was chosen for this test; change it if the course states another.
+
+**Data** (throw-away database `SmartSisLoad`, made by `tools/load/seed-production-size.sql`, simulated only):
+5,000 students, 100 courses x 3 = 300 sections in the current term, 25,013 enrollments (5 per student, spread evenly),
+5,008 charges (a third part-paid), 15,023 notifications. Students share the dev password hash.
+Build: Release, LocalDB, same machine as the client (see Method above), 25 connections, 15 s per endpoint after a 2 s warm-up.
+Requests use 200 students spread over the whole 5,000 (`--no-create --first-id 4200001 --total 5000 --users 200`).
+
+| Endpoint | Conn. | Req/s | p50 ms | p90 ms | p99 ms | Errors | p90 < 500 ms |
+|---|---:|---:|---:|---:|---:|---:|---|
+| `POST /api/auth/login` | 10 | 40 | 244 | 283 | 335 | 0.0% | **Pass** |
+| `GET /api/catalog/courses` | 25 | 240 | 97 | 139 | 261 | 0.0% | **Pass** |
+| `GET /api/cart` | 25 | 1985 | 11 | 17 | 27 | 0.0% | **Pass** |
+| `GET /api/enrollment/my` | 25 | 2578 | 7 | 14 | 41 | 0.0% | **Pass** |
+| `GET /api/schedule/my` | 25 | 1138 | 16 | 40 | 94 | 0.0% | **Pass** |
+| `GET /api/grades/my` | 25 | 815 | 24 | 55 | 122 | 0.0% | **Pass** |
+| `GET /api/attendance/my` | 25 | 1029 | 18 | 41 | 119 | 0.0% | **Pass** |
+| `GET /api/finance/my` | 25 | 1105 | 17 | 39 | 121 | 0.0% | **Pass** |
+| `GET /api/announcements` | 25 | 2516 | 8 | 14 | 25 | 0.0% | **Pass** |
+| `GET /api/notifications` | 25 | 4095 | 5 | 9 | 19 | 0.0% | **Pass** |
+| `GET /api/notifications/unread-count` | 25 | 1785 | 6 | 28 | 133 | 0.0% | **Pass** |
+| `GET /api/admin/users?page=2` | 25 | 490 | 42 | 87 | 165 | 0.0% | **Pass** |
+| `GET /api/admin/finance/charges` | 25 | 227 | 100 | 170 | 305 | 0.0% | **Pass** |
+| `GET /api/admin/support` | 25 | 312 | 72 | 136 | 252 | 0.0% | **Pass** |
+
+**Result: all 14 endpoints pass.** The slowest p90 are admin charges (170 ms), catalog (139 ms), admin support (136 ms)
+and admin users (87 ms). Nothing missed the target, so no endpoint was changed.
+
+Seat race on this data (200 students, 5 seats): 5 succeeded, `seatsTaken` 5, 195 got "section full", 0 server errors,
+541 ms for all 200 requests.
+
+Compared with the 100-student runs above, the list endpoints are slower: catalog p50 21 -> 97 ms, admin charges 13 -> 100 ms,
+admin users 17 -> 42 ms, admin support 12 -> 72 ms. These are the unbounded-by-student queries (whole catalog, whole
+table pages), as expected with 50x the rows; the student's own pages (cart, enrollments, notifications) stayed within a few ms.
+
+Caveats: one run, no repeats; client and server on one machine; LocalDB, not the Docker SQL container; the seed is evenly
+spread (a real term has hot sections and hot days); only reads are timed besides the seat race; the 200 sampled students
+are a sample, not all 5,000. Reproduce:
+`sqlcmd -S "(localdb)\MSSQLLocalDB" -E -d SmartSisLoad -i tools/load/seed-production-size.sql` (after the API has created
+the schema once on that database), then `node tools/load/loadtest.mjs --base http://127.0.0.1:5280 --no-create --first-id 4200001
+--total 5000 --users 200 --connections 25 --duration 15 --out results/prod-size-25conn.json`.

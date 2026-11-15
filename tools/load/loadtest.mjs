@@ -1,6 +1,7 @@
 // T76 load test for the Smart SIS API. Simulated data only (SR-23).
 //
 //   cd tools/load && npm install
+//   Production-size data: node loadtest.mjs --no-create --first-id 4200001 --total 5000 --users 200 ... (see docs/performance.md)
 //   node loadtest.mjs --base http://127.0.0.1:5080 --users 60 --connections 25 --duration 15 --out results/after.json
 //
 // 1. Logs in as the seeded admin (1001) and creates --users simulated students (UniversityId 4100001…) through the
@@ -30,7 +31,11 @@ const RACE_CAPACITY = Number(args['race-capacity'] ?? 5);
 const OUT = args.out ?? 'results/run.json';
 const ONLY = (args.only ?? '').split(',').filter(Boolean);
 const PASSWORD = 'Pass@1234';
-const FIRST_ID = 4100001;
+const FIRST_ID = Number(args['first-id'] ?? 4100001);
+// Production-size mode (T84): students already exist in the database (seed-production-size.sql). Do not create any;
+// log in only --sample of the --total of them, spread over the whole range, so requests hit rows all over the tables.
+const NO_CREATE = args['no-create'] !== undefined;
+const TOTAL = Number(args.total ?? USERS);
 
 async function api(method, path, token, body) {
   const res = await fetch(BASE + path, {
@@ -56,6 +61,7 @@ async function inBatches(items, size, fn) {
 }
 
 async function ensureStudents(admin) {
+  if (NO_CREATE) return Array.from({ length: USERS }, (_, i) => FIRST_ID + Math.floor((i * TOTAL) / USERS));
   const lk = (await api('GET', '/api/admin/lookups', admin)).json;
   const ids = Array.from({ length: USERS }, (_, i) => FIRST_ID + i);
   await inBatches(ids, 8, async (uid) => {
