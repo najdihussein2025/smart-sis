@@ -22,6 +22,25 @@ const edgePaths = [
 ]
 const withEdge = process.env.E2E_EDGE ? process.env.E2E_EDGE === '1' : edgePaths.some((p) => existsSync(p))
 
+/**
+ * Swap and drop need the add/drop window, so `adddrop.spec.ts` makes its own term and makes it current. That would break
+ * the other specs if they ran at the same time, so it runs in its own projects: after all the main projects, and one
+ * browser at a time.
+ */
+const browsers = [
+  { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+  { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+  { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+  ...(withEdge ? [{ name: 'msedge', use: { ...devices['Desktop Edge'], channel: 'msedge' } }] : []),
+]
+const mainProjects = browsers.map((b) => ({ ...b, testIgnore: /adddrop\.spec/ }))
+const addDropProjects = browsers.map((b, i) => ({
+  ...b,
+  name: `adddrop-${b.name}`,
+  testMatch: /adddrop\.spec/,
+  dependencies: i === 0 ? mainProjects.map((p) => p.name) : [`adddrop-${browsers[i - 1]!.name}`],
+}))
+
 export default defineConfig({
   testDir: './e2e',
   globalSetup: './e2e/global-setup.ts',
@@ -41,12 +60,7 @@ export default defineConfig({
     locale: 'en-GB',
     timezoneId: 'Asia/Beirut',
   },
-  projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
-    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
-    ...(withEdge ? [{ name: 'msedge', use: { ...devices['Desktop Edge'], channel: 'msedge' } }] : []),
-  ],
+  projects: [...mainProjects, ...addDropProjects],
   webServer: [
     {
       command: 'dotnet run --no-launch-profile --project ../backend/src/SmartSis.Api',

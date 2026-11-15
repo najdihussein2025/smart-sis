@@ -214,7 +214,7 @@ F = Firefox, W = WebKit, E = Edge. "n/a" = no browser involved (server rule).
 | Support request: submit, see admin reply, reply in the thread | E2E `student.spec` support | ✔ | ✔ | ✔ | ✔ |
 | Assistant page renders; AI service down → friendly message | E2E `student.spec` assistant; API chat tests | ✔ | ✔ | ✔ | ✔ |
 | Career quiz (all questions) → top 3 careers, fallback explanation | E2E `student.spec` career; API career tests; Unit `CareerScoringTests` | ✔ | ✔ | ✔ | ✔ |
-| Swap and drop | API `EnrollmentApiTests`; Unit `SwapPolicyTests`; UI `CartPage.test` (not in e2e: the e2e term is in its enrollment window, where drop is closed) | n/a | | | |
+| Swap and drop (add/drop window) | E2E `adddrop.spec`: swap a cart section for the enrolled one (seats follow: A 5 of 5, B 4 of 5), drop through the confirmation dialog (Cancel keeps it, confirm drops, seat back, section can be added again). The spec makes its own term (enrollment over, add/drop open) and runs in its own `adddrop-*` projects, one browser at a time, after the main projects; API `EnrollmentApiTests`; Unit `SwapPolicyTests`; UI `CartPage.test` | ✔ | ✔ | ✔ | ✔ |
 
 ### Instructor
 | Requirement | Evidence | C | F | W | E |
