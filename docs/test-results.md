@@ -277,3 +277,15 @@ overflow or hidden control. The only things off screen are the tab strips of Adm
 Fixes: no app change was needed. The test helpers did assume a desktop: `openNav` and the sign-out and role-landing tests
 looked for the sidebar, which on a phone is behind "Open menu". They now open the drawer first (`openMenuOnPhone`).
 The `slot()` helper got a fifth time slot so the phone project doesn't clash with Chromium on rooms and instructors.
+
+## 7. Live AI run (T81, AB#148): blocked, not run
+
+`LLM_API_KEY` and `LLM_MODEL` are empty in `.env` and not set in the environment, so the AI service could not be run
+against a real model. Nothing was simulated or marked passed. The service itself is covered by its 49 pytest tests
+(fake LLM). To run it: put a key in `.env`, start the stack, then test personal questions, a knowledge-base question after
+uploading a policy document, tutoring mode, and student A asking about student B (must get nothing). Record the prompts here.
+
+## 8. Real Safari (T85, AB#152)
+
+Manual: `docs/safari-checklist.md` has the 20-row checklist and the commands to open the build from an iPhone or Mac.
+Not done yet.
