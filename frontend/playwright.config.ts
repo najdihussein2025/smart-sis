@@ -33,12 +33,18 @@ const browsers = [
   { name: 'webkit', use: { ...devices['Desktop Safari'] } },
   ...(withEdge ? [{ name: 'msedge', use: { ...devices['Desktop Edge'], channel: 'msedge' } }] : []),
 ]
-const mainProjects = browsers.map((b) => ({ ...b, testIgnore: /adddrop\.spec/ }))
+const mainProjects = browsers.map((b) => ({ ...b, testIgnore: /(adddrop|mobile)\.spec/ }))
+// T83 / PB-23: the same journeys on a 360 x 800 phone (Chromium), plus `mobile.spec.ts`, which only runs here.
+const mobileProject = {
+  name: 'mobile-chromium',
+  use: { ...devices['Desktop Chrome'], viewport: { width: 360, height: 800 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
+  testIgnore: /adddrop\.spec/,
+}
 const addDropProjects = browsers.map((b, i) => ({
   ...b,
   name: `adddrop-${b.name}`,
   testMatch: /adddrop\.spec/,
-  dependencies: i === 0 ? mainProjects.map((p) => p.name) : [`adddrop-${browsers[i - 1]!.name}`],
+  dependencies: i === 0 ? [...mainProjects.map((p) => p.name), mobileProject.name] : [`adddrop-${browsers[i - 1]!.name}`],
 }))
 
 export default defineConfig({
@@ -60,7 +66,7 @@ export default defineConfig({
     locale: 'en-GB',
     timezoneId: 'Asia/Beirut',
   },
-  projects: [...mainProjects, ...addDropProjects],
+  projects: [...mainProjects, mobileProject, ...addDropProjects],
   webServer: [
     {
       command: 'dotnet run --no-launch-profile --project ../backend/src/SmartSis.Api',

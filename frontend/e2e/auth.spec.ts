@@ -1,5 +1,5 @@
 import { ADMIN_ID, INSTRUCTOR_ID } from './support/api'
-import { expect, login, test } from './support/fixtures'
+import { expect, login, openMenuOnPhone, test } from './support/fixtures'
 
 test.describe('Login and roles (§3 shared)', () => {
   test('wrong password shows one message that clears as soon as the user types', async ({ page }) => {
@@ -31,6 +31,7 @@ test.describe('Login and roles (§3 shared)', () => {
     test(`${area} lands on their dashboard and can't open another role's area`, async ({ page }) => {
       await login(page, id)
       await expect(page).toHaveURL(new RegExp(`${home}$`))
+      await openMenuOnPhone(page)
       await expect(page.getByRole('navigation', { name: `${area} navigation` })).toBeVisible()
 
       const other = home === '/admin' ? '/student/grades' : '/admin/users'
@@ -41,6 +42,7 @@ test.describe('Login and roles (§3 shared)', () => {
 
   test('sign out goes back to login and protects the pages', async ({ page }) => {
     await login(page, 3001)
+    await openMenuOnPhone(page)
     await page.getByRole('button', { name: 'Sign out' }).click()
     await expect(page).toHaveURL(/\/login$/)
     await page.goto('/student/schedule')

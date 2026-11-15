@@ -60,7 +60,7 @@ export const uid = () => pick(6, letters.toLowerCase())
  *  slot 0..5 → Mon..Sat; project index → 08:00, 10:00, 12:00, 14:00, 16:00.
  */
 export function slot(testInfo: TestInfo, n: number): { day: number; start: string; end: string } {
-  const projects = ['chromium', 'firefox', 'webkit', 'msedge']
+  const projects = ['chromium', 'firefox', 'webkit', 'msedge', 'mobile-chromium']
   const p = Math.max(0, projects.indexOf(testInfo.project.name))
   const hour = 8 + p * 2
   const hh = String(hour).padStart(2, '0')

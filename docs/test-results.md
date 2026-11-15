@@ -54,7 +54,7 @@ E2E per browser (22 specs each, real API on SQL Server LocalDB, production build
 
 On a busy machine use `E2E_WORKERS=2` (default 4): every browser shares one API and one LocalDB.
 
-Not covered: real Safari on macOS / iOS (WebKit on Windows is the closest available), mobile viewports (360 px), and
+Not covered: real Safari on macOS / iOS (WebKit on Windows is the closest available; see `docs/safari-checklist.md`), and
 the AI service answering for real (no LLM key in tests; the e2e checks the friendly "not available" path).
 
 ## 3. TC_01 to TC_114
@@ -254,3 +254,26 @@ covered by the backend tests (rules unit tests per `Rules/` class, integration t
 No browser-specific app bug was found: forms, the custom DD/MM/YYYY `DateField`, native selects, dialogs, `Intl`
 date/money formatting and the layout behaved the same in Chromium, Firefox, WebKit and Edge. A scan for newer JS APIs
 (`structuredClone`, `toSorted`, `Object.groupBy`, `Intl.Segmenter`, …) found none in `src/`.
+
+## 6. Phone viewport, 360 x 800 (T83, AB#150)
+
+Playwright project `mobile-chromium` (Chromium in phone mode, 360 x 800, touch). It runs all the student, instructor and
+admin journeys of the main specs, plus `e2e/mobile.spec.ts`, which only runs here:
+
+| Check | Result |
+|---|---|
+| Student: every page in the menu, with data on it (enrolled section, charge) | No sideways scroll, no control cut off |
+| Instructor: every page in the menu | Same |
+| Admin: every page in the menu | Same |
+| Admin create dialogs (term, user, course, section) fit the screen and Cancel is reachable | Pass |
+| The checker itself: a wide page and a cut-off button are flagged (negative control) | Pass |
+| Main journeys on the phone (auth, student, instructor, admin specs) | 21 / 21 after the test changes below |
+
+Per page, the spec fails if the page scrolls sideways, or if a button, link or field lies past the screen edge outside a
+block that scrolls on purpose. A full-page screenshot of every page is attached to the HTML report. Reading them found no
+overflow or hidden control. The only things off screen are the tab strips of Admin Career ("Careers & roadmaps",
+"Course tags") and the Schedule day tabs, which scroll sideways by design.
+
+Fixes: no app change was needed. The test helpers did assume a desktop: `openNav` and the sign-out and role-landing tests
+looked for the sidebar, which on a phone is behind "Open menu". They now open the drawer first (`openMenuOnPhone`).
+The `slot()` helper got a fifth time slot so the phone project doesn't clash with Chromium on rooms and instructors.
