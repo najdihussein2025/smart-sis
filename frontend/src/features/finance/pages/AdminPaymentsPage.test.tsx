@@ -190,6 +190,22 @@ describe('AdminPaymentsPage', () => {
     expect(created).toEqual([{ majorId: 1, termId: 2, paymentTypeId: 1, title: 'Spring 2027 tuition', amount: 4500, dueDate: '2027-01-15' }])
   })
 
+  it('TC_95: an amount that is negative, zero or not a number is refused before sending', async () => {
+    const { created } = mock()
+    const { user } = renderAt('/admin/payments', { as: 'Admin' })
+
+    await user.click(await screen.findByRole('button', { name: 'Charge a major' }))
+    const dialog = screen.getByRole('dialog', { name: 'Charge a major' })
+    const amount = within(dialog).getByLabelText('Amount per student')
+    for (const [typed, message] of [['abc', 'Enter an amount like 1500 or 1500.50.'], ['-50', 'Enter an amount like 1500 or 1500.50.'], ['0', 'Enter an amount greater than zero.']] as const) {
+      await user.clear(amount)
+      await user.type(amount, typed)
+      await user.click(within(dialog).getByRole('button', { name: 'Create charges' }))
+      expect(await within(dialog).findByText(message)).toBeInTheDocument()
+    }
+    expect(created).toHaveLength(0)
+  })
+
   it('shows field errors and the 409 when the major has nobody to charge', async () => {
     const { created } = mock()
     server.use(

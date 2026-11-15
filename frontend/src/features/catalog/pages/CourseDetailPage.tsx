@@ -46,6 +46,7 @@ export function CourseDetailPage() {
     )
 
   const c = course.data
+  const enrolledSection = c.sections.find((s) => s.status === 'Enrolled')
   return (
     <>
       {back}
@@ -86,6 +87,17 @@ export function CourseDetailPage() {
           {add.isError && (
             <div className="px-5 pt-4">
               <Alert>{errorMessage(add.error)}</Alert>
+            </div>
+          )}
+          {enrolledSection && c.sections.some((s) => s.status !== 'Enrolled') && (
+            <div className="px-5 pt-4">
+              <div role="status" className="rounded-lg bg-warning-soft px-3.5 py-3 text-sm text-warning">
+                <p className="font-medium">You&apos;re already enrolled in section {enrolledSection.sectionCode}.</p>
+                <p className="mt-0.5">
+                  A course can only be held in one section. To change section, add the one you want to your cart, then use Swap
+                  there (during enrollment or add/drop).
+                </p>
+              </div>
             </div>
           )}
           {c.sections.length === 0 ? (
