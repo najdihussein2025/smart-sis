@@ -6,6 +6,8 @@ using SmartSis.Api.Features.Chat.Models.Dtos;
 using SmartSis.Api.Features.Chat.Models.Entities;
 using SmartSis.Api.Features.Terms.Models.Dtos;
 using SmartSis.Tests.Infrastructure;
+using SmartSis.Tests.Features.Grading;
+using SmartSis.Api.Features.Enrollments.Models.Entities;
 
 namespace SmartSis.Tests.Features.Chat;
 
@@ -20,6 +22,24 @@ public sealed class ChatApiTests(ChatTestApp app) : IClassFixture<ChatTestApp>
 
     private static Task<HttpResponseMessage> SendAsync(HttpClient client, string message, int? conversationId = null, ChatMode? mode = null, int? courseId = null) =>
         client.PostAsJsonAsync("/api/chat/messages", new SendChatMessageRequest(message, conversationId, mode, courseId), TestData.Json);
+
+    [Fact]
+    public async Task Tutor_FollowUpAfterDroppingCourse_RefusesBeforeCallingAi()
+    {
+        app.Ai.Reset();
+        var (_, enrollments) = await app.Factory.NewSectionAsync("CSC 310", [52901]);
+        var (client, _) = await app.SignInAsync(52901);
+        var course = await CourseIdAsync("CSC 310");
+        var first = await (await SendAsync(client, "Explain stacks", mode: ChatMode.Tutor, courseId: course)).ReadAsync<ChatReplyDto>();
+        await app.Factory.WithDbAsync(async db =>
+        {
+            var enrollment = await db.Set<Enrollment>().SingleAsync(e => e.Id == enrollments[0]);
+            enrollment.Drop(DateTime.UtcNow);
+            await db.SaveChangesAsync();
+        });
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(client, "Explain more", first.Conversation.Id)).StatusCode);
+        Assert.Single(app.Ai.Calls);
+    }
 
     private async Task<int> CourseIdAsync(string code)
     {

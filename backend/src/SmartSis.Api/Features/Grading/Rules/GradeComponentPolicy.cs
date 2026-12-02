@@ -9,6 +9,14 @@ public static class GradeComponentPolicy
 
     public const string WeightOver100 = "weight_over_100";
 
+    public static void RequireComplete(IEnumerable<decimal> weights)
+    {
+        var total = weights.Sum();
+        if (total != MaxTotalWeight)
+            throw new BusinessRuleException(
+                $"The grade components add up to {total:0.##}%. Ask the admin to assign exactly 100% before grading.", FinalizePolicy.WeightsIncomplete);
+    }
+
     /// <summary>Checked on insert and on update (with the edited component left out of <paramref name="otherWeights"/>).</summary>
     /// <param name="otherWeights">Weights of the course's other components in the term.</param>
     /// <param name="weight">Weight of the component being saved.</param>

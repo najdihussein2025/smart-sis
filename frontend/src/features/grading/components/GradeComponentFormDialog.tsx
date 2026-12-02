@@ -27,6 +27,7 @@ interface Props {
 /** 409 codes that belong to one field. */
 const fieldConflicts: Record<string, keyof ComponentFormValues> = {
   weight_over_100: 'weight',
+  scheme_in_use: 'weight',
   duplicate_component_name: 'name',
   scores_above_max: 'maxGrade',
 }
@@ -75,7 +76,7 @@ export function GradeComponentFormDialog({ open, courseId, termId, courseCode, w
       open={open}
       onClose={onClose}
       title={component ? `Edit ${component.name}` : `New component for ${courseCode}`}
-      description="Students see each component with its weight. The weights of a course add up to at most 100%."
+      description="Components are saved as a draft. Assign exactly 100% to open score entry and show components to students."
       actions={
         <>
           <Button variant="secondary" type="button" onClick={onClose}>

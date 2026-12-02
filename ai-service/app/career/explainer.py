@@ -11,15 +11,9 @@ from typing import Any
 import anthropic
 
 from app.career.schemas import CareerExplainRequest, CareerExplainResponse
-from app.config import Settings
+from app.config import FALLBACK_BETA, FALLBACK_MODELS, Settings
 
 logger = logging.getLogger(__name__)
-
-DEFAULT_MODEL = "claude-opus-5-5"
-
-# Models that accept server-side refusal fallbacks and effort (see the Anthropic docs). Others get a plain request.
-_FALLBACK_MODELS = {"claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5", "claude-fable-5-2", "claude-fable-5-1"}
-_FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
 SYSTEM_PROMPT = (
     "You are a friendly career advisor at Antonine University. A rule-based system has already matched a student to "
@@ -74,10 +68,10 @@ def _join(items: list[str]) -> str:
 def call_anthropic(settings: Settings, system: str, prompt: str) -> str | None:
     """One Messages API call. Returns the text, or None when the model refused or wrote nothing."""
     client = anthropic.Anthropic(api_key=settings.llm_api_key, timeout=15.0, max_retries=0)
-    model = settings.llm_model or DEFAULT_MODEL
+    model = settings.model
     messages: list[anthropic.types.MessageParam] = [{"role": "user", "content": prompt}]
 
-    if model in _FALLBACK_MODELS:
+    if model in FALLBACK_MODELS:
         # A short explanation needs little thinking; refusals fall back server-side to another model.
         response: Any = client.beta.messages.create(
             model=model,
@@ -85,7 +79,7 @@ def call_anthropic(settings: Settings, system: str, prompt: str) -> str | None:
             system=system,
             messages=messages,  # type: ignore[arg-type]
             output_config={"effort": "low"},
-            betas=[_FALLBACK_BETA],
+            betas=[FALLBACK_BETA],
             fallbacks="default",
         )
     else:

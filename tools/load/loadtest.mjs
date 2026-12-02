@@ -183,7 +183,11 @@ async function main() {
     machine: { cpus: os.cpus().length, cpu: os.cpus()[0]?.model, memGb: Math.round(os.totalmem() / 2 ** 30), platform: `${os.type()} ${os.release()}` },
     race, endpoints: rows,
   }, null, 2));
-  if (race && (race.succeeded !== race.capacity || race.seatsTaken !== race.capacity)) {
+  if (rows.some(r => r.requests === 0 || r.non2xx > 0 || r.errors > 0)) {
+    console.error('One or more endpoint measurements failed.');
+    process.exitCode = 1;
+  }
+  if (race && (race.succeeded !== race.capacity || race.seatsTaken !== race.capacity || race.http5xx > 0)) {
     console.error('SEAT RACE FAILED: capacity exceeded or not filled');
     process.exitCode = 1;
   }

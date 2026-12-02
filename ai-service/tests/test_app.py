@@ -71,6 +71,30 @@ def test_chat_llm_not_configured_maps_to_503(client: TestClient) -> None:
     assert res.status_code == 503
 
 
+@pytest.mark.parametrize("failure", ["rate_limit", "timeout", "invalid_json"])
+def test_provider_failure_returns_502_without_saving_an_answer(client: TestClient, failure: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+
+    import anthropic
+    import httpx
+    from app.chat.agent import AnthropicLlm
+
+    request = httpx.Request("POST", "https://provider.invalid/messages")
+    def fail(**kwargs):
+        if failure == "rate_limit":
+            raise anthropic.RateLimitError("busy", response=httpx.Response(429, request=request), body=None)
+        if failure == "timeout":
+            raise anthropic.APITimeoutError(request=request)
+        raise anthropic.APIResponseValidationError(response=httpx.Response(200, request=request), body=None)
+
+    llm = AnthropicLlm("test-key", "configured-model", "medium", 512)
+    monkeypatch.setattr(llm, "_client", SimpleNamespace(messages=SimpleNamespace(create=fail)))
+    app.dependency_overrides[get_llm_factory] = lambda: lambda: llm
+    res = client.post("/chat", json={"message": "Explain a stack"}, headers={**KEY, "Authorization": "Bearer t"})
+    assert res.status_code == 502
+    assert res.json()["detail"] == "The language model is not available right now."
+
+
 def test_chat_rejects_bad_mode(client: TestClient) -> None:
     res = client.post("/chat", json={"message": "hi", "mode": "admin"}, headers={**KEY, "Authorization": "Bearer t"})
     assert res.status_code == 422

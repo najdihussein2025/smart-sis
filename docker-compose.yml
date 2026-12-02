@@ -41,6 +41,8 @@ services:
       KnowledgeBase__StoragePath: /home/app/knowledge
     ports:
       - "${API_PORT:-5080}:8080"
+    volumes:
+      - knowledge:/home/app/knowledge
     depends_on:
       db:
         condition: service_healthy
@@ -65,10 +67,11 @@ services:
       # Only for KnowledgeChunks (write on /ingest, read on search). Same database as the API.
       SQL_CONNECTION_STRING: "Server=db,1433;Database=SmartSis;User Id=sa;Password=${SA_PASSWORD};TrustServerCertificate=True"
     ports:
-      - "${AI_PORT:-8000}:8000"
+      - "127.0.0.1:${AI_PORT:-8000}:8000"
     depends_on:
       - api
       - db
 
 volumes:
   sqldata:
+  knowledge:

@@ -36,6 +36,8 @@ public sealed record TermComponentRow(int CourseId, ComponentInfo Component);
 public interface IGradingRepository
 {
     // ---- Components (admin) ----
+    Task LockCourseAsync(int courseId, CancellationToken ct);
+    Task<bool> HasCourseScoresAsync(int courseId, int termId, CancellationToken ct);
     Task<bool> CourseExistsAsync(int courseId, CancellationToken ct);
     Task<bool> TermExistsAsync(int termId, CancellationToken ct);
     Task<List<GradeComponentDto>> ListComponentsAsync(int courseId, int termId, CancellationToken ct);

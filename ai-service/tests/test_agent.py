@@ -198,3 +198,19 @@ def test_anthropic_adapter_builds_the_request_and_reads_the_reply() -> None:
     assert sent["output_config"] == {"effort": "medium"} and "tools" not in sent
     assert reply.stop_reason == "tool_use" and reply.text == "Let me check."
     assert reply.tool_calls[0].name == "get_my_grades" and reply.raw_content is content
+
+def test_tutor_rejects_unexpected_tool_calls_without_fetching_records() -> None:
+    import pytest
+
+    api = FakeSisApi({"tok-a": {}})
+    with pytest.raises(agent.LlmUnavailable):
+        run(ChatRequest(message="Explain trees", mode="tutor", course=COURSE), "tok-a",
+            ScriptedLlm(tool_use(("unexpected", "get_my_grades", {}))), api)
+    assert api.calls == []
+
+
+def test_empty_provider_answer_is_an_error() -> None:
+    import pytest
+
+    with pytest.raises(agent.LlmUnavailable):
+        run(ChatRequest(message="Hello"), "tok-a", ScriptedLlm(answer("  ")), FakeSisApi({}))

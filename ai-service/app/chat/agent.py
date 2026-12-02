@@ -14,6 +14,7 @@ from typing import Any, Protocol
 from app.chat.prompts import GRADED_WORK_GUARD, SYSTEM_PROMPT, tutor_prompt
 from app.chat.tools import TOOL_DEFINITIONS, Searcher, run_tool
 from app.clients.sis_api import SisApiClient
+from app.config import FALLBACK_BETA, FALLBACK_MODELS
 from app.schemas import ChatRequest, ChatResponse
 
 log = logging.getLogger(__name__)
@@ -93,8 +94,12 @@ def run(
             if reply.stop_reason == "pause_turn":
                 messages.append({"role": "assistant", "content": reply.raw_content})
                 continue
-            if reply.stop_reason != "tool_use" or not reply.tool_calls:
-                return ChatResponse(answer=reply.text.strip() or FALLBACK_ANSWER, tools_used=used)
+            if reply.stop_reason != "tool_use":
+                if not reply.text.strip():
+                    raise LlmUnavailable("The model returned an empty answer.")
+                return ChatResponse(answer=reply.text.strip(), tools_used=used)
+            if tutor or not reply.tool_calls:
+                raise LlmUnavailable("Unexpected tool response from the model.")
 
             messages.append({"role": "assistant", "content": reply.raw_content})
             results = []
@@ -118,7 +123,7 @@ class AnthropicLlm:
         import anthropic  # local import keeps the module importable in tests without touching the SDK
 
         self._anthropic = anthropic
-        self._client = anthropic.Anthropic(api_key=api_key, timeout=90.0, max_retries=2)
+        self._client = anthropic.Anthropic(api_key=api_key, timeout=25.0, max_retries=0)
         self._model = model
         self._effort = effort
         self._max_tokens = max_tokens
@@ -130,15 +135,14 @@ class AnthropicLlm:
             "max_tokens": self._max_tokens,
             "system": system,
             "messages": messages,
-            "output_config": {"effort": self._effort},
-            # On a policy decline the API retries on its default fallback model inside the same call.
-            "betas": ["server-side-fallback-2026-07-01"],
-            "fallbacks": "default",
         }
+        if self._model in FALLBACK_MODELS:
+            kwargs.update(output_config={"effort": self._effort}, betas=[FALLBACK_BETA], fallbacks="default")
         if tools:
             kwargs["tools"] = tools
         try:
-            response = self._client.beta.messages.create(**kwargs)
+            messages_api = self._client.beta.messages if self._model in FALLBACK_MODELS else self._client.messages
+            response = messages_api.create(**kwargs)
         except a.AuthenticationError as ex:
             raise LlmNotConfigured("The LLM API key was rejected.") from ex
         except a.APIStatusError as ex:
@@ -147,6 +151,10 @@ class AnthropicLlm:
         except a.APIConnectionError as ex:
             log.warning("LLM unreachable: %s", type(ex).__name__)
             raise LlmUnavailable("LLM unreachable") from ex
+
+        except a.APIError as ex:
+            log.warning("Invalid model response: %s", type(ex).__name__)
+            raise LlmUnavailable("Invalid model response") from ex
 
         text = "".join(b.text for b in response.content if b.type == "text")
         calls = [ToolCall(b.id, b.name, dict(b.input or {})) for b in response.content if b.type == "tool_use"]

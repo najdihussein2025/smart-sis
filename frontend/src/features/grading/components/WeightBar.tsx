@@ -9,7 +9,7 @@ export function WeightBar({ total }: { total: number }) {
       <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
         <span className="font-medium text-ink">Total weight {num(total)}% of 100%</span>
         <span className={cn(complete ? 'text-success' : 'text-warning')}>
-          {complete ? 'Complete' : `${num(100 - total)}% left to assign`}
+          {!complete && 'Draft · '}{complete ? 'Complete' : `${num(100 - total)}% left to assign`}
         </span>
       </div>
       <div

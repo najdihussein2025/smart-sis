@@ -14,6 +14,7 @@ import type { ComponentRoster } from '../types'
 import { isDecimal2, num, scoreSheetSchema, type ScoreSheetValues } from './gradingForms'
 
 interface Props {
+  schemeIncomplete?: boolean
   roster: ComponentRoster
   /** Called after a save, with the message shown next to the Save button. */
   onSaved?: (message: string) => void
@@ -38,7 +39,7 @@ function summaryText(values: ScoreSheetValues, errors: FieldErrors<ScoreSheetVal
 }
 
 /** One component's scores, one row per student. Empty = not graded; clearing a saved score removes it. */
-export function ScoreSheet({ roster, onSaved, onDirtyChange }: Props) {
+export function ScoreSheet({ roster, schemeIncomplete = false, onSaved, onDirtyChange }: Props) {
   const save = useSaveScores()
   const saved = useSavedMessage()
   const [topError, setTopError] = useState<string | null>(null)
@@ -73,7 +74,7 @@ export function ScoreSheet({ roster, onSaved, onDirtyChange }: Props) {
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange])
   useEffect(() => () => onDirtyChange?.(false), [onDirtyChange])
 
-  const locked = roster.isFinalized
+  const locked = roster.isFinalized || schemeIncomplete
   const typed = watch('scores')
   const notGraded = typed.filter((s) => s.score.trim() === '').length
   const summaryMessage = showSummary ? summaryText({ scores: typed }, formState.errors, component.maxGrade) : null
@@ -127,7 +128,7 @@ export function ScoreSheet({ roster, onSaved, onDirtyChange }: Props) {
         </p>
         {locked ? (
           <Badge tone="success" dot>
-            Finalized
+            {roster.isFinalized ? 'Finalized' : 'Draft scheme'}
           </Badge>
         ) : notGraded > 0 ? (
           <Badge tone="warning" dot>

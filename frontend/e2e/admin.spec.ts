@@ -1,9 +1,20 @@
-import { ADMIN_ID, apiAs, createStudent, ok, randomCourseCode, randomUniversityId, slot, uid } from './support/api'
+import { ADMIN_ID, apiAs, createCourse, createStudent, ok, randomCourseCode, randomUniversityId, slot, uid } from './support/api'
 import { expect, login, openNav, selectContaining, test, typeDate } from './support/fixtures'
 
 test.describe('Admin journeys (§3 Admin)', () => {
   test.beforeEach(async ({ page }) => {
     await login(page, ADMIN_ID)
+  })
+
+  test('simultaneous component additions cannot exceed 100%', async ({ admin, run }) => {
+    const course = await createCourse(admin, run)
+    const url = '/api/admin/grade-components'
+    const results = await Promise.all(['Midterm', 'Final'].map(name =>
+      admin.post(url, { data: { name, courseId: course.id, termId: run.termId, weight: 60, maxGrade: 100 } }),
+    ))
+    expect(results.map(r => r.status()).sort()).toEqual([201, 409])
+    const scheme = await ok<{ totalWeight: number }>(admin.get(`${url}?courseId=${course.id}&termId=${run.termId}`), 'read scheme')
+    expect(scheme.totalWeight).toBe(60)
   })
 
   test('create a term; its window times come back exactly as typed', async ({ page }) => {
@@ -77,7 +88,7 @@ test.describe('Admin journeys (§3 Admin)', () => {
 
   test('users list, search and create a student', async ({ page }) => {
     await openNav(page, 'Admin', 'Users')
-    await page.getByLabel('Search').fill('Demo Instructor')
+    await page.getByRole('searchbox', { name: 'Search', exact: true }).fill('Demo Instructor')
     await expect(page.getByText('Demo Instructor').first()).toBeVisible()
 
     const id = randomUniversityId()
@@ -95,7 +106,7 @@ test.describe('Admin journeys (§3 Admin)', () => {
     await dialog.getByRole('button', { name: 'Create student' }).click()
     await expect(dialog).toBeHidden()
 
-    await page.getByLabel('Search').fill(String(id))
+    await page.getByRole('searchbox', { name: 'Search', exact: true }).fill(String(id))
     await expect(page.getByText(name)).toBeVisible()
   })
 
@@ -115,7 +126,7 @@ test.describe('Admin journeys (§3 Admin)', () => {
     await expect(dialog).toBeHidden()
 
     await page.getByRole('tab', { name: 'Charges' }).click()
-    await page.getByRole('textbox', { name: 'Student' }).fill(String(student.universityId))
+    await page.getByRole('searchbox', { name: 'Student', exact: true }).fill(String(student.universityId))
     await page.getByRole('button', { name: `Record payment for ${student.fullName}, ${title}` }).click()
     const pay = page.getByRole('dialog', { name: 'Record payment' })
     await pay.getByLabel('Payment amount').fill('500')
@@ -147,7 +158,7 @@ test.describe('Admin journeys (§3 Admin)', () => {
     await mine.dispose()
 
     await openNav(page, 'Admin', 'Support inbox')
-    await page.getByLabel('Search').fill(subject)
+    await page.getByRole('searchbox', { name: 'Search', exact: true }).fill(subject)
     await page.getByRole('link', { name: subject }).click()
     await expect(page.getByRole('heading', { name: subject })).toBeVisible()
     await page.getByLabel('Reply to the student').fill('E2E: we are checking with the instructor.')

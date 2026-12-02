@@ -49,6 +49,8 @@ public sealed class AiServiceClient(HttpClient http, IOptions<AiServiceOptions> 
         using var message = new HttpRequestMessage(HttpMethod.Post, "chat") { Content = JsonContent.Create(body, options: Json) };
         message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", studentToken);
         var result = await SendAsync<ChatResponse>(message, "chat", ct);
+        if (string.IsNullOrWhiteSpace(result.Answer))
+            throw new BusinessRuleException(Unavailable, "assistant_unavailable");
         return new AiChatResult(result.Answer, result.ToolsUsed ?? []);
     }
 
@@ -82,8 +84,16 @@ public sealed class AiServiceClient(HttpClient http, IOptions<AiServiceOptions> 
                 throw new BusinessRuleException(
                     response.StatusCode == HttpStatusCode.ServiceUnavailable ? NotConfigured : Unavailable, "assistant_unavailable");
             }
-            var result = await response.Content.ReadFromJsonAsync<T>(Json, ct);
-            return result ?? throw new BusinessRuleException(Unavailable, "assistant_unavailable");
+            try
+            {
+                var result = await response.Content.ReadFromJsonAsync<T>(Json, ct);
+                return result ?? throw new BusinessRuleException(Unavailable, "assistant_unavailable");
+            }
+            catch (JsonException)
+            {
+                logger.LogWarning("AI service {Operation} returned an invalid response", operation);
+                throw new BusinessRuleException(Unavailable, "assistant_unavailable");
+            }
         }
     }
 

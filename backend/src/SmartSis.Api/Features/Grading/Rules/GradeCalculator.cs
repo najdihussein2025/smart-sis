@@ -36,10 +36,14 @@ public static class GradeCalculator
         scale.FirstOrDefault(b => pct >= b.MinPct && pct <= b.MaxPct)
         ?? throw new InvalidOperationException($"The grade scale has no letter for {pct}%.");
 
-    /// <summary>Final grade from the components. Missing scores count as 0 (the service refuses to finalize with missing scores).</summary>
+    /// <summary>Final grade from the components. Requires a complete scheme and an explicit score for every component.</summary>
     public static FinalGrade Final(IEnumerable<ComponentScore> components, IReadOnlyList<GradeBand> scale)
     {
-        var pct = RoundPercent(WeightedPercent(components));
+        var parts = components.ToList();
+        GradeComponentPolicy.RequireComplete(parts.Select(c => c.Weight));
+        if (parts.Any(c => c.Score is null))
+            throw new SmartSis.Api.Shared.Exceptions.BusinessRuleException("Enter every score before finalizing.", FinalizePolicy.ScoresMissing);
+        var pct = RoundPercent(WeightedPercent(parts));
         var band = Lookup(pct, scale);
         return new FinalGrade(pct, band.Letter, band.GpaPoints);
     }

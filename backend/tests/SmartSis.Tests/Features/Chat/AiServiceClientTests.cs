@@ -77,6 +77,18 @@ public sealed class AiServiceClientTests
         Assert.Equal("Some text", json.RootElement.GetProperty("content").GetString());
     }
 
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("not JSON")]
+    [InlineData("""{"answer":"  "}""")]
+    public async Task Chat_InvalidResponse_ReturnsFriendlyError(string body)
+    {
+        var ex = await Assert.ThrowsAsync<BusinessRuleException>(() =>
+            Client(new StubHandler(HttpStatusCode.OK, body)).ChatAsync(
+                new AiChatRequest("hi", [], ChatMode.Assistant, null), "t", CancellationToken.None));
+        Assert.Equal("assistant_unavailable", ex.Code);
+    }
+
     [Fact]
     public async Task Chat_ServiceNotConfigured503_ThrowsFriendlyMessage()
     {

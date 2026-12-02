@@ -78,11 +78,21 @@ public sealed class GradeCalculatorTests
     }
 
     [Fact]
-    public void Final_MissingScore_CountsAsZero()
+    public void Final_MissingScore_RejectsCalculation()
     {
-        var final = GradeCalculator.Final([new(50, 50, 50), new(100, 50, null)], Scale);
-        Assert.Equal(50, final.Pct);
-        Assert.Equal("F", final.Letter);
+        var error = Assert.Throws<SmartSis.Api.Shared.Exceptions.BusinessRuleException>(() =>
+            GradeCalculator.Final([new(50, 50, 50), new(100, 50, null)], Scale));
+        Assert.Equal(FinalizePolicy.ScoresMissing, error.Code);
+    }
+
+    [Theory]
+    [InlineData(90)]
+    [InlineData(100.01)]
+    public void Final_RejectsIncompleteOrExcessWeight(decimal weight)
+    {
+        var error = Assert.Throws<SmartSis.Api.Shared.Exceptions.BusinessRuleException>(() =>
+            GradeCalculator.Final([new(100, weight, 100)], Scale));
+        Assert.Equal(FinalizePolicy.WeightsIncomplete, error.Code);
     }
 
     [Fact]

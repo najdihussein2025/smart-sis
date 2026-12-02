@@ -31,53 +31,76 @@ public sealed class GradeComponentService(IGradingRepository grading, IUnitOfWor
     public async Task<GradeComponentDto> GetAsync(int id, CancellationToken ct) =>
         await grading.GetComponentDtoAsync(id, ct) ?? throw NotFoundException.For<GradeComponent>(id);
 
-    public async Task<GradeComponentDto> CreateAsync(CreateGradeComponentRequest request, CancellationToken ct)
-    {
-        var name = request.Name.Trim();
-        await EnsureReferencesExistAsync(request.CourseId, request.TermId, ct);
-        await EnsureNotFinalizedAsync(request.CourseId, request.TermId, ct);
-        await EnsureNameFreeAsync(request.CourseId, request.TermId, name, excludeId: null, ct);
-        GradeComponentPolicy.CheckTotalWeight(await grading.OtherWeightsAsync(request.CourseId, request.TermId, null, ct), request.Weight);
-
-        var component = new GradeComponent
+    public Task<GradeComponentDto> CreateAsync(CreateGradeComponentRequest request, CancellationToken ct) =>
+        uow.ExecuteInTransactionAsync(async () =>
         {
-            CourseId = request.CourseId, TermId = request.TermId, Name = name, MaxGrade = request.MaxGrade, Weight = request.Weight,
-        };
-        grading.Add(component);
-        await uow.SaveChangesAsync(ct);
-        return await GetAsync(component.Id, ct);
+            var name = request.Name.Trim();
+            await grading.LockCourseAsync(request.CourseId, ct);
+            await EnsureReferencesExistAsync(request.CourseId, request.TermId, ct);
+            await EnsureNotFinalizedAsync(request.CourseId, request.TermId, ct);
+            await EnsureNameFreeAsync(request.CourseId, request.TermId, name, excludeId: null, ct);
+            GradeComponentPolicy.CheckTotalWeight(await grading.OtherWeightsAsync(request.CourseId, request.TermId, null, ct), request.Weight);
+
+            var component = new GradeComponent
+            {
+                CourseId = request.CourseId, TermId = request.TermId, Name = name, MaxGrade = request.MaxGrade, Weight = request.Weight,
+            };
+            grading.Add(component);
+            await uow.SaveChangesAsync(ct);
+            return await GetAsync(component.Id, ct);
+        }, ct);
+
+    public Task<GradeComponentDto> UpdateAsync(int id, UpdateGradeComponentRequest request, CancellationToken ct) =>
+        uow.ExecuteInTransactionAsync(async () =>
+        {
+            await LockComponentCourseAsync(id, ct);
+            var component = await grading.FindComponentAsync(id, ct) ?? throw NotFoundException.For<GradeComponent>(id);
+            var name = request.Name.Trim();
+            await EnsureNotFinalizedAsync(component.CourseId, component.TermId, ct);
+            await EnsureNameFreeAsync(component.CourseId, component.TermId, name, excludeId: id, ct);
+            var otherWeights = await grading.OtherWeightsAsync(component.CourseId, component.TermId, id, ct);
+            GradeComponentPolicy.CheckTotalWeight(otherWeights, request.Weight);
+            await ProtectActiveSchemeAsync(component, otherWeights, request.Weight, ct);
+
+            if (await grading.HighestScoreAsync(id, ct) is { } highest && highest > request.MaxGrade)
+                throw new BusinessRuleException(
+                    $"A student already scored {highest:0.##} on {component.Name}, so the max grade can't be lower than that.", ScoresAboveMax);
+
+            component.Name = name;
+            component.MaxGrade = request.MaxGrade;
+            component.Weight = request.Weight;
+            await uow.SaveChangesAsync(ct);
+            return await GetAsync(id, ct);
+        }, ct);
+
+    public Task DeleteAsync(int id, CancellationToken ct) =>
+        uow.ExecuteInTransactionAsync(async () =>
+        {
+            await LockComponentCourseAsync(id, ct);
+            var component = await grading.FindComponentAsync(id, ct) ?? throw NotFoundException.For<GradeComponent>(id);
+            await EnsureNotFinalizedAsync(component.CourseId, component.TermId, ct);
+            var scores = await grading.CountScoresAsync(id, ct);
+            if (scores > 0)
+                throw new BusinessRuleException(
+                    $"{component.Name} already has {scores} score{(scores == 1 ? "" : "s")}, so it can't be deleted.", HasScores);
+
+            var otherWeights = await grading.OtherWeightsAsync(component.CourseId, component.TermId, id, ct);
+            await ProtectActiveSchemeAsync(component, otherWeights, 0m, ct);
+            grading.Remove(component);
+            await uow.SaveChangesAsync(ct);
+        }, ct);
+
+    private async Task LockComponentCourseAsync(int componentId, CancellationToken ct)
+    {
+        var component = await GetAsync(componentId, ct);
+        await grading.LockCourseAsync(component.CourseId, ct);
     }
 
-    public async Task<GradeComponentDto> UpdateAsync(int id, UpdateGradeComponentRequest request, CancellationToken ct)
+    private async Task ProtectActiveSchemeAsync(GradeComponent component, List<decimal> otherWeights, decimal newWeight, CancellationToken ct)
     {
-        var component = await grading.FindComponentAsync(id, ct) ?? throw NotFoundException.For<GradeComponent>(id);
-        var name = request.Name.Trim();
-        await EnsureNotFinalizedAsync(component.CourseId, component.TermId, ct);
-        await EnsureNameFreeAsync(component.CourseId, component.TermId, name, excludeId: id, ct);
-        GradeComponentPolicy.CheckTotalWeight(await grading.OtherWeightsAsync(component.CourseId, component.TermId, id, ct), request.Weight);
-
-        if (await grading.HighestScoreAsync(id, ct) is { } highest && highest > request.MaxGrade)
-            throw new BusinessRuleException(
-                $"A student already scored {highest:0.##} on {component.Name}, so the max grade can't be lower than that.", ScoresAboveMax);
-
-        component.Name = name;
-        component.MaxGrade = request.MaxGrade;
-        component.Weight = request.Weight;
-        await uow.SaveChangesAsync(ct);
-        return await GetAsync(id, ct);
-    }
-
-    public async Task DeleteAsync(int id, CancellationToken ct)
-    {
-        var component = await grading.FindComponentAsync(id, ct) ?? throw NotFoundException.For<GradeComponent>(id);
-        await EnsureNotFinalizedAsync(component.CourseId, component.TermId, ct);
-        var scores = await grading.CountScoresAsync(id, ct);
-        if (scores > 0)
-            throw new BusinessRuleException(
-                $"{component.Name} already has {scores} score{(scores == 1 ? "" : "s")}, so it can't be deleted.", HasScores);
-
-        grading.Remove(component);
-        await uow.SaveChangesAsync(ct);
+        if (newWeight != component.Weight && otherWeights.Sum() + component.Weight == 100m
+            && await grading.HasCourseScoresAsync(component.CourseId, component.TermId, ct))
+            throw new BusinessRuleException("Scores have already been entered. The active grading scheme must keep its 100% total.", "scheme_in_use");
     }
 
     private async Task EnsureReferencesExistAsync(int courseId, int termId, CancellationToken ct)

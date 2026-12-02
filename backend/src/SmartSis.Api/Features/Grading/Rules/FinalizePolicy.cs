@@ -30,10 +30,7 @@ public static class FinalizePolicy
         if (weights.Count == 0)
             throw new BusinessRuleException("The admin hasn't defined grade components for this course yet.", NoComponents);
 
-        var total = weights.Sum();
-        if (total != GradeComponentPolicy.MaxTotalWeight)
-            throw new BusinessRuleException(
-                $"The grade components add up to {total:0.##}%, not 100%. Ask the admin to complete them before finalizing.", WeightsIncomplete);
+        GradeComponentPolicy.RequireComplete(weights);
 
         if (missing.Count > 0)
         {

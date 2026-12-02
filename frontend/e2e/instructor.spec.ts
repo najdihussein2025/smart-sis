@@ -28,6 +28,7 @@ test.describe('Instructor journeys (§3 Instructor)', () => {
     await page.getByRole('button', { name: 'Mark all absent' }).click()
     await expect(page.getByText('0 present, 1 absent')).toBeVisible()
     await page.getByRole('button', { name: 'Submit attendance' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Submit', exact: true }).click()
     await expect(page.getByText(`Attendance saved for ${course.code} A on ${date}: 0 present, 1 absent.`)).toBeVisible()
 
     // Same session and date again: shown as already taken, nothing to submit (rule A4 / BG_06).
@@ -54,6 +55,14 @@ test.describe('Instructor journeys (§3 Instructor)', () => {
     await expect(page.getByText(/components add up to 40%/)).toBeVisible()
 
     const score = page.getByLabel(`Score for ${student.fullName}`)
+    await expect(score).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Save scores' })).toHaveCount(0)
+    await ok(admin.post('/api/admin/grade-components', {
+      data: { courseId: course.id, termId: run.termId, name: 'Final', maxGrade: 100, weight: 60 },
+    }), 'complete grading scheme')
+    await page.reload()
+    await selectContaining(page.getByLabel('Section'), course.code)
+    await page.getByRole('tab', { name: 'Midterm · 40%' }).click()
     await score.fill('42.5')
     await page.getByRole('button', { name: 'Save scores' }).click()
     await expect(page.getByText('Scores saved for Midterm.')).toBeVisible()

@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using SmartSis.Api.Features.Chat.Enums;
 using SmartSis.Api.Features.Chat.Interfaces;
 using SmartSis.Api.Features.Chat.Models.Entities;
-using SmartSis.Api.Features.Courses.Models.Entities;
 using SmartSis.Api.Features.Enrollments.Enums;
 using SmartSis.Api.Features.Enrollments.Models.Entities;
 using SmartSis.Api.Shared.Data;
@@ -34,11 +33,6 @@ public sealed class ChatRepository(SisDbContext db) : IChatRepository
         db.Set<Enrollment>().AsNoTracking()
             .Where(e => e.StudentId == studentId && e.Status == EnrollmentStatus.Enrolled && e.Section.CourseId == courseId)
             .Select(e => new TutorCourse(e.Section.Course.Id, e.Section.Course.Code, e.Section.Course.Name, e.Section.Course.Description))
-            .FirstOrDefaultAsync(ct);
-
-    public Task<TutorCourse?> GetCourseAsync(int courseId, CancellationToken ct) =>
-        db.Set<Course>().AsNoTracking().Where(c => c.Id == courseId)
-            .Select(c => new TutorCourse(c.Id, c.Code, c.Name, c.Description))
             .FirstOrDefaultAsync(ct);
 
     public void Add(ChatConversation conversation) => db.Set<ChatConversation>().Add(conversation);

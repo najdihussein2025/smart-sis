@@ -10,7 +10,7 @@ interface Lookups {
 }
 
 /**
- * Runs once before all browsers. Makes a fresh current term whose enrollment window is open now, so every run starts
+ * Runs once before all browsers. Makes a fresh current term whose add/drop window is open now, so every run starts
  * with an empty timetable (no room or instructor clashes with older runs) and enrollment can be tried right away.
  */
 export default async function globalSetup() {
@@ -29,9 +29,9 @@ export default async function globalSetup() {
         name,
         startDate: isoDay(now - 40 * day),
         endDate: isoDay(now + 90 * day),
-        enrollStart: utc(now - day),
-        enrollEnd: utc(now + 7 * day),
-        addDropStart: utc(now + 7 * day),
+        enrollStart: utc(now - 14 * day),
+        enrollEnd: utc(now - day),
+        addDropStart: utc(now - day),
         addDropEnd: utc(now + 21 * day),
         isCurrent: true,
       },
