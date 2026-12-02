@@ -14,7 +14,6 @@ from typing import Any, Protocol
 from app.chat.prompts import GRADED_WORK_GUARD, SYSTEM_PROMPT, tutor_prompt
 from app.chat.tools import TOOL_DEFINITIONS, Searcher, run_tool
 from app.clients.sis_api import SisApiClient
-from app.config import FALLBACK_BETA, FALLBACK_MODELS
 from app.schemas import ChatRequest, ChatResponse
 
 log = logging.getLogger(__name__)
@@ -28,9 +27,13 @@ class LlmUnavailable(Exception):
     """The LLM provider failed (network, rate limit, outage): /chat answers 502."""
 
 
+class FreeQuotaUnavailable(LlmUnavailable):
+    """The configured project has reached a Gemini quota limit."""
+
+
 @dataclass
 class ToolCall:
-    id: str
+    id: str | None
     name: str
     input: dict[str, Any]
 
@@ -91,9 +94,6 @@ def run(
             reply = llm.create(system, messages, tools)
             if reply.stop_reason == "refusal":
                 return ChatResponse(answer=REFUSAL_ANSWER, tools_used=used)
-            if reply.stop_reason == "pause_turn":
-                messages.append({"role": "assistant", "content": reply.raw_content})
-                continue
             if reply.stop_reason != "tool_use":
                 if not reply.text.strip():
                     raise LlmUnavailable("The model returned an empty answer.")
@@ -107,55 +107,8 @@ def run(
                 used.append(call.name)
                 log.info("tool call %s", call.name)
                 results.append(
-                    {"type": "tool_result", "tool_use_id": call.id, "content": run_tool(call.name, call.input, api, search)}
+                    {"type": "tool_result", "tool_use_id": call.id, "name": call.name, "content": run_tool(call.name, call.input, api, search)}
                 )
             messages.append({"role": "user", "content": results})
 
     return ChatResponse(answer=FALLBACK_ANSWER, tools_used=used)
-
-
-class AnthropicLlm:
-    """Claude through the Anthropic Python SDK (manual tool loop above, so tests can swap in a fake)."""
-
-    def __init__(self, api_key: str, model: str, effort: str, max_tokens: int) -> None:
-        if not api_key:
-            raise LlmNotConfigured("LLM_API_KEY is not set.")
-        import anthropic  # local import keeps the module importable in tests without touching the SDK
-
-        self._anthropic = anthropic
-        self._client = anthropic.Anthropic(api_key=api_key, timeout=25.0, max_retries=0)
-        self._model = model
-        self._effort = effort
-        self._max_tokens = max_tokens
-
-    def create(self, system: str, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> LlmReply:
-        a = self._anthropic
-        kwargs: dict[str, Any] = {
-            "model": self._model,
-            "max_tokens": self._max_tokens,
-            "system": system,
-            "messages": messages,
-        }
-        if self._model in FALLBACK_MODELS:
-            kwargs.update(output_config={"effort": self._effort}, betas=[FALLBACK_BETA], fallbacks="default")
-        if tools:
-            kwargs["tools"] = tools
-        try:
-            messages_api = self._client.beta.messages if self._model in FALLBACK_MODELS else self._client.messages
-            response = messages_api.create(**kwargs)
-        except a.AuthenticationError as ex:
-            raise LlmNotConfigured("The LLM API key was rejected.") from ex
-        except a.APIStatusError as ex:
-            log.warning("LLM error %s (request id %s)", ex.status_code, getattr(ex, "request_id", None))
-            raise LlmUnavailable(f"LLM error {ex.status_code}") from ex
-        except a.APIConnectionError as ex:
-            log.warning("LLM unreachable: %s", type(ex).__name__)
-            raise LlmUnavailable("LLM unreachable") from ex
-
-        except a.APIError as ex:
-            log.warning("Invalid model response: %s", type(ex).__name__)
-            raise LlmUnavailable("Invalid model response") from ex
-
-        text = "".join(b.text for b in response.content if b.type == "text")
-        calls = [ToolCall(b.id, b.name, dict(b.input or {})) for b in response.content if b.type == "tool_use"]
-        return LlmReply(response.stop_reason, text, calls, response.content)

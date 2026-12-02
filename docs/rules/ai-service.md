@@ -26,6 +26,6 @@ app/
 - Concept explanations (e.g. "what is recursion") may use the model's own knowledge.
 - Never log full JWTs or full student records. Log request IDs.
 - Pydantic models for every request/response. Type hints everywhere.
-- Config via environment: `LLM_API_KEY`, `LLM_MODEL`, `SIS_API_BASE_URL`, `SERVICE_KEY`, `SQL_CONNECTION_STRING`
+- Config via environment: `GEMINI_API_KEY`, `GEMINI_FREE_TIER_CONFIRMED`, `SIS_API_BASE_URL`, `SERVICE_KEY`, `SQL_CONNECTION_STRING`
   (KnowledgeChunks only).
 - `pip install -r requirements.txt` must work on a clean venv; pin versions.

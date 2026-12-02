@@ -330,6 +330,7 @@ Background jobs inside the API: email outbox, absence alerts, GPA rebuild
 ```
 - The **.NET API owns all business data and rules**. Nothing else writes to the core tables.
 - The **Python service only does AI**. It reads student data by calling the .NET API with the student's JWT, so it can only ever see that student's data. It writes only to `KnowledgeChunks`.
+- **Model provider:** The Python service calls the Gemini Developer API (`gemini-3.1-flash-lite`) for chat, tutoring and career explanations after the operator confirms project free quota. Career rankings and knowledge embeddings are computed locally. See the [presentation setup](../README.md#gemini-for-the-presentation).
 - **Chat flow:** React → .NET `/api/chat` → .NET forwards message + history + JWT to Python → the LLM calls tools (my grades, my schedule) through the .NET API and searches the knowledge base → answer returns to .NET → .NET saves both messages.
 
 ### 6.3 Why this architecture (for the review)

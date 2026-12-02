@@ -8,7 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.chat import agent
-from app.chat.agent import ApiFactory, Llm, LlmNotConfigured, LlmUnavailable
+from app.chat.agent import ApiFactory, FreeQuotaUnavailable, Llm, LlmNotConfigured, LlmUnavailable
 from app.config import Settings, get_settings
 from app.deps import get_api_factory, get_embedder, get_llm_factory, get_store_factory, require_service_key, student_token
 from app.rag.embeddings import Embedder
@@ -47,6 +47,8 @@ def chat(
         return agent.run(request, token, llm, api_factory, kb_search, settings.llm_max_tool_rounds)
     except LlmNotConfigured as ex:
         log.warning("chat %s: %s", request_id, ex)
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The assistant is not configured (LLM_API_KEY).") from ex
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The Gemini free-tier integration is not configured.") from ex
+    except FreeQuotaUnavailable as ex:
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Gemini free quota is unavailable.") from ex
     except LlmUnavailable as ex:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "The language model is not available right now.") from ex

@@ -90,9 +90,19 @@ public sealed class AiServiceClientTests
     }
 
     [Fact]
+    public async Task Chat_QuotaExhausted_ExplainsFreeLimit()
+    {
+        var handler = new StubHandler(HttpStatusCode.TooManyRequests, "{}");
+        var ex = await Assert.ThrowsAsync<BusinessRuleException>(() =>
+            Client(handler).ChatAsync(new AiChatRequest("hi", [], ChatMode.Assistant, null), "t", CancellationToken.None));
+        Assert.Equal("assistant_unavailable", ex.Code);
+        Assert.Contains("free quota", ex.Message);
+    }
+
+    [Fact]
     public async Task Chat_ServiceNotConfigured503_ThrowsFriendlyMessage()
     {
-        var handler = new StubHandler(HttpStatusCode.ServiceUnavailable, """{"detail":"LLM_API_KEY is not set"}""");
+        var handler = new StubHandler(HttpStatusCode.ServiceUnavailable, """{"detail":"GEMINI_API_KEY is not set"}""");
         var ex = await Assert.ThrowsAsync<BusinessRuleException>(() =>
             Client(handler).ChatAsync(new AiChatRequest("hi", [], ChatMode.Assistant, null), "t", CancellationToken.None));
         Assert.Equal("assistant_unavailable", ex.Code);

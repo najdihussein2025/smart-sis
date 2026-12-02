@@ -82,7 +82,12 @@ public sealed class AiServiceClient(HttpClient http, IOptions<AiServiceOptions> 
             {
                 logger.LogWarning("AI service {Operation} answered {Status}", operation, (int)response.StatusCode);
                 throw new BusinessRuleException(
-                    response.StatusCode == HttpStatusCode.ServiceUnavailable ? NotConfigured : Unavailable, "assistant_unavailable");
+                    response.StatusCode switch
+                    {
+                        HttpStatusCode.ServiceUnavailable => NotConfigured,
+                        HttpStatusCode.TooManyRequests => "The assistant's free quota is unavailable. Please try again later.",
+                        _ => Unavailable,
+                    }, "assistant_unavailable");
             }
             try
             {
