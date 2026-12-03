@@ -83,6 +83,26 @@ describe('AssistantPage', () => {
     expect(screen.getByRole('heading', { name: 'Exam prep' })).toBeInTheDocument()
   })
 
+  it('shows the answer formatted, without Markdown symbols or raw HTML', async () => {
+    const content = '### Stacks\n\nA **Stack** uses `Pop`.\n\n* Push\n* Pop\n\n<img src=x alt=injected>'
+    mockChat([
+      {
+        conversation: summary(1, 'Stacks'),
+        messages: [{ id: 12, role: 'Assistant', content, createdAt: '2026-11-10T09:00:02Z' }],
+      },
+    ])
+    const { user } = renderAt('/student/assistant', { as: 'Student' })
+    await user.click(await screen.findByRole('button', { name: /^Stacks/ }))
+
+    const log = await screen.findByRole('log', { name: 'Messages' })
+    expect(within(log).getByRole('heading', { name: 'Stacks' })).toBeInTheDocument()
+    expect(within(log).getByText('Stack').tagName).toBe('STRONG')
+    expect(within(log).getAllByRole('listitem')).toHaveLength(2)
+    expect(log).not.toHaveTextContent(/\*\*|###|`/)
+    expect(within(log).queryByRole('img', { name: 'injected' })).not.toBeInTheDocument()
+    expect(within(log).getByRole('button', { name: 'Copy answer' })).toBeInTheDocument()
+  })
+
   it('starts a new conversation, then continues the same one', async () => {
     const { sent } = mockChat()
     const { user } = renderAt('/student/assistant', { as: 'Student' })

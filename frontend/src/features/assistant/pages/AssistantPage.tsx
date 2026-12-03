@@ -23,6 +23,7 @@ import type { ConversationSummary, SendMessageRequest } from '../types'
 type Draft = { mode: 'Assistant' } | { mode: 'Tutor'; course: TutorCourse }
 
 const SUGGESTIONS = ["What's on my schedule this week?", 'When does the add/drop period close?', 'How many absences am I allowed?']
+const TUTOR_SUGGESTIONS = ['What is this course about?', 'Explain a key concept with an example', 'Quiz me with one question']
 
 /**
  * PB-15 / T63: the student's AI assistant with saved conversations. PB-19 / T70: tutoring for an enrolled course.
@@ -92,6 +93,18 @@ export function AssistantPage() {
   const isEmptyDraft = selectedId === null && draft.mode === 'Assistant' && !pending
   const count = list.data?.length
 
+  const suggestions = (isTutor ? TUTOR_SUGGESTIONS : SUGGESTIONS).map((s) => (
+    <button
+      key={s}
+      type="button"
+      disabled={send.isPending}
+      onClick={() => sendMessage(s)}
+      className="min-h-11 cursor-pointer rounded-full border border-line-strong/60 bg-surface px-4 py-2 text-left text-sm text-ink shadow-sm transition-colors hover:border-brand hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-9"
+    >
+      {s}
+    </button>
+  ))
+
   return (
     <>
       <PageHeader eyebrow="Help" title="Assistant" icon={MessageSquareText}>
@@ -99,7 +112,7 @@ export function AssistantPage() {
       </PageHeader>
 
       <div className="grid gap-6 lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-4">
-        <Card className="order-2 flex flex-col gap-3 p-3 lg:order-1 lg:max-h-[calc(100dvh-14rem)]">
+        <Card className="order-2 flex flex-col gap-3 p-3 lg:order-1 lg:h-[calc(100dvh-16rem)] lg:min-h-[34rem]">
           <div className="flex flex-wrap gap-2 lg:flex-col">
             {!isEmptyDraft && (
               <Button variant="secondary" className="max-lg:flex-1" onClick={() => startNew({ mode: 'Assistant' })}>
@@ -147,7 +160,7 @@ export function AssistantPage() {
           </div>
         </Card>
 
-        <Card className="order-1 flex min-h-[26rem] flex-col lg:order-2 lg:max-h-[calc(100dvh-14rem)]">
+        <Card className="order-1 flex min-h-[26rem] flex-col lg:order-2 lg:h-[calc(100dvh-16rem)] lg:min-h-[34rem]">
           <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3.5 sm:px-5">
             <h2 className="min-w-0 truncate font-display text-lg font-semibold text-ink">
               {summary?.title ?? (isTutor ? 'New tutoring session' : 'New conversation')}
@@ -162,25 +175,11 @@ export function AssistantPage() {
               <QueryError error={conversation.error} onRetry={() => conversation.refetch()} />
             ) : messages.length === 0 ? (
               isTutor ? (
-                <EmptyState icon={GraduationCap} title={`Tutoring for ${tutorCode ?? 'your course'}`}>
+                <EmptyState icon={GraduationCap} title={`Tutoring for ${tutorCode ?? 'your course'}`} action={suggestions}>
                   Ask about a concept you're studying. The tutor explains step by step and gives hints, but won't do graded work for you.
                 </EmptyState>
               ) : (
-                <EmptyState
-                  icon={Bot}
-                  title="How can I help?"
-                  action={SUGGESTIONS.map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      disabled={send.isPending}
-                      onClick={() => sendMessage(s)}
-                      className="min-h-11 cursor-pointer rounded-full border border-line-strong/60 bg-surface px-4 py-2 text-left text-sm text-ink shadow-sm transition-colors hover:border-brand hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-9"
-                    >
-                      {s}
-                    </button>
-                  ))}
-                >
+                <EmptyState icon={Bot} title="How can I help?" action={suggestions}>
                   I answer from your own records and the university's policies. If I can't find something, I'll say so.
                 </EmptyState>
               )
