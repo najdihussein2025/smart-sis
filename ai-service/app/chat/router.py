@@ -47,6 +47,6 @@ def chat(
         return agent.run(request, token, llm, api_factory, kb_search, settings.llm_max_tool_rounds)
     except LlmNotConfigured as ex:
         log.warning("chat %s: %s", request_id, ex)
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The assistant is not configured (LLM_API_KEY).") from ex
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The assistant is not configured (GEMINI_API_KEY).") from ex
     except LlmUnavailable as ex:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "The language model is not available right now.") from ex

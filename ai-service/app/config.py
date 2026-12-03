@@ -2,7 +2,7 @@ from functools import lru_cache
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-DEFAULT_MODEL = "claude-opus-5-5"
+DEFAULT_MODEL = "gemini-3.5-flash-lite"
 
 
 class Settings(BaseSettings):
@@ -12,7 +12,7 @@ class Settings(BaseSettings):
 
     service_key: str = ""
     sis_api_base_url: str = "http://localhost:5080"
-    # Anthropic API key. Empty = /chat answers 503 and the .NET API shows "not set up yet".
+    # Legacy Anthropic settings used by the career explainer.
     llm_api_key: str = ""
     # Empty means DEFAULT_MODEL.
     llm_model: str = ""
@@ -21,12 +21,15 @@ class Settings(BaseSettings):
     llm_max_tokens: int = 16000
     # The model may call tools a few times before it answers; stop after this many rounds.
     llm_max_tool_rounds: int = 6
+    # Gemini settings used by the chat assistant.
+    gemini_api_key: str = ""
+    gemini_model: str = ""
     # KnowledgeChunks only (write on /ingest, read when searching).
     sql_connection_string: str = ""
 
     @property
     def model(self) -> str:
-        return self.llm_model.strip() or DEFAULT_MODEL
+        return self.gemini_model.strip() or DEFAULT_MODEL
 
 
 @lru_cache
