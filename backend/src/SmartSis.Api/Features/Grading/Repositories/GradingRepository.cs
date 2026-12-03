@@ -19,6 +19,17 @@ public sealed class GradingRepository(SisDbContext db) : IGradingRepository
 
     // ---- Components (admin) ----
 
+    // All component edits, score saves and finalization take this same lock inside their transaction.
+    // A course row exists even when the admin is adding the very first component.
+    public async Task LockCourseAsync(int courseId, CancellationToken ct)
+    {
+        if (db.Database.IsRelational())
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT Id FROM Courses WITH (UPDLOCK, ROWLOCK) WHERE Id = {courseId}", ct);
+    }
+
+    public Task<bool> HasCourseScoresAsync(int courseId, int termId, CancellationToken ct) =>
+        db.Set<StudentGrade>().AnyAsync(g => g.Component.CourseId == courseId && g.Component.TermId == termId, ct);
+
     public Task<bool> CourseExistsAsync(int courseId, CancellationToken ct) => db.Set<Course>().AnyAsync(c => c.Id == courseId, ct);
 
     public Task<bool> TermExistsAsync(int termId, CancellationToken ct) => db.Set<Term>().AnyAsync(t => t.Id == termId, ct);

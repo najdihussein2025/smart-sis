@@ -3,6 +3,6 @@ uvicorn[standard]==0.54.0
 pydantic==2.14.3
 pydantic-settings==2.16.3
 httpx==0.28.1
-anthropic==2.8.0
+google-genai==3.6.1
 pymssql==2.4.6
 pytest==9.2.0

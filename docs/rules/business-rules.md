@@ -22,7 +22,7 @@ The first failing check throws `BusinessRuleException` with a human message ("Sc
 ## Grading (feature: Grading, rules in `Rules/GradeCalculator.cs`, `Rules/GpaCalculator.cs`)
 | # | Rule |
 |---|---|
-| G1 | Admin defines components per course per term; sum of `Weight` ≤ 100 (validated on insert and update) |
+| G1 | Admin defines components per course per term; positive weights total ≤ 100 while drafting. Exactly 100 is required for score entry, student display and finalization. A scored 100% scheme must remain complete |
 | G2 | Instructor enters scores, only for sections they teach; one grade per enrollment per component (unique index) |
 | G3 | Final % = Σ (score / max × weight), **rounded to nearest whole number** (`MidpointRounding.AwayFromZero`), then looked up in `GradeScales` |
 | G4 | GPA on 4.0 scale, credit-weighted. Only enrollments with `CountsInGpa = true` |

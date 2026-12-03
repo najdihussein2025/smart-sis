@@ -170,31 +170,18 @@ def test_graded_work_detector() -> None:
     assert not looks_like_graded_work("How do I prepare for the exam?")
 
 
-def test_anthropic_adapter_builds_the_request_and_reads_the_reply() -> None:
-    from types import SimpleNamespace
-
+def test_tutor_rejects_unexpected_tool_calls_without_fetching_records() -> None:
     import pytest
 
-    from app.chat.agent import AnthropicLlm, LlmNotConfigured
+    api = FakeSisApi({"tok-a": {}})
+    with pytest.raises(agent.LlmUnavailable):
+        run(ChatRequest(message="Explain trees", mode="tutor", course=COURSE), "tok-a",
+            ScriptedLlm(tool_use(("unexpected", "get_my_grades", {}))), api)
+    assert api.calls == []
 
-    with pytest.raises(LlmNotConfigured):
-        AnthropicLlm("", "claude-opus-5-5", "medium", 1000)
 
-    llm = AnthropicLlm("sk-test", "claude-opus-5-5", "medium", 1000)
-    sent: dict = {}
-    content = [
-        SimpleNamespace(type="text", text="Let me check."),
-        SimpleNamespace(type="tool_use", id="tu1", name="get_my_grades", input={}),
-    ]
+def test_empty_provider_answer_is_an_error() -> None:
+    import pytest
 
-    def create(**kwargs):  # type: ignore[no-untyped-def]
-        sent.update(kwargs)
-        return SimpleNamespace(stop_reason="tool_use", content=content)
-
-    llm._client = SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(create=create)))  # type: ignore[assignment]
-    reply = llm.create("sys", [{"role": "user", "content": "hi"}], [])
-
-    assert sent["model"] == "claude-opus-5-5" and sent["system"] == "sys"
-    assert sent["output_config"] == {"effort": "medium"} and "tools" not in sent
-    assert reply.stop_reason == "tool_use" and reply.text == "Let me check."
-    assert reply.tool_calls[0].name == "get_my_grades" and reply.raw_content is content
+    with pytest.raises(agent.LlmUnavailable):
+        run(ChatRequest(message="Hello"), "tok-a", ScriptedLlm(answer("  ")), FakeSisApi({}))

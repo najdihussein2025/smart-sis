@@ -45,6 +45,40 @@ public sealed class StudentGradesApiTests(SisApiFactory factory) : IClassFixture
     }
 
     [Fact]
+    public async Task My_LegacyDraftScoresStayHiddenUntilAdminCompletesScheme()
+    {
+        var parts = await factory.SetCurrentComponentsAsync("CSC 310", ("Midterm", 100, 90));
+        var (_, enrollments) = await factory.NewSectionAsync("CSC 310", [52890]);
+        var instructorId = await factory.UserIdAsync(SisApiFactory.InstructorId);
+        await factory.WithDbAsync(async db =>
+        {
+            db.Add(new SmartSis.Api.Features.Grading.Models.Entities.StudentGrade
+            {
+                EnrollmentId = enrollments[0], ComponentId = parts[0], Score = 100, GradedBy = instructorId, GradedAt = DateTime.UtcNow,
+            });
+            await db.SaveChangesAsync();
+        });
+        var draft = Assert.Single((await GetAsync<MyGradesDto>(52890, "/api/grades/my")).Courses);
+        Assert.Empty(draft.Components);
+        Assert.Null(draft.RunningPct);
+        Assert.Equal(0, draft.Earned);
+
+        var admin = await factory.ClientForAsync(SisApiFactory.AdminId);
+        var url = "/api/admin/grade-components";
+        var repaired = await admin.PostAsJsonAsync(url, new CreateGradeComponentRequest(
+            await factory.CourseIdAsync("CSC 310"), await factory.CurrentTermIdAsync(), "Final", 100, 10));
+        Assert.Equal(HttpStatusCode.Created, repaired.StatusCode);
+        var final = await repaired.ReadAsync<GradeComponentDto>();
+        var active = Assert.Single((await GetAsync<MyGradesDto>(52890, "/api/grades/my")).Courses);
+        Assert.Equal(90, active.Earned);
+        Assert.Equal(100, active.RunningPct);
+        Assert.Null(active.FinalPct);
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.DeleteAsync($"{url}/{final.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PutAsJsonAsync($"{url}/{parts[0]}",
+            new UpdateGradeComponentRequest("Midterm", 100, 80))).StatusCode);
+    }
+
+    [Fact]
     public async Task My_InProgress_ShowsComponentsNotGradedAndRunningPercent()
     {
         var components = await factory.SetCurrentComponentsAsync("CSC 310", ("Midterm", 50, 40), ("Final", 100, 60));

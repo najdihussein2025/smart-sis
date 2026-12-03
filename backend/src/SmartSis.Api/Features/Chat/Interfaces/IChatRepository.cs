@@ -22,8 +22,6 @@ public interface IChatRepository
     /// <summary>The course, only if the student has an <c>Enrolled</c> enrollment in one of its sections.</summary>
     Task<TutorCourse?> GetEnrolledCourseAsync(int studentId, int courseId, CancellationToken ct);
 
-    Task<TutorCourse?> GetCourseAsync(int courseId, CancellationToken ct);
-
     void Add(ChatConversation conversation);
     void Add(ChatMessage message);
     void Remove(ChatConversation conversation);

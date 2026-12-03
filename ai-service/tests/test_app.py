@@ -19,7 +19,7 @@ KEY = {"X-Service-Key": "test-key"}
 
 @pytest.fixture
 def client() -> Iterator[TestClient]:
-    app.dependency_overrides[get_settings] = lambda: Settings(service_key="test-key")
+    app.dependency_overrides[get_settings] = lambda: Settings(service_key="test-key", gemini_api_key="", gemini_free_tier_confirmed=False)
     yield TestClient(app)
     app.dependency_overrides.clear()
 
@@ -44,7 +44,7 @@ def test_chat_requires_student_token(client: TestClient) -> None:
 
 
 def test_chat_without_llm_key_returns_503(client: TestClient) -> None:
-    # Real factory with an empty LLM_API_KEY.
+    # Real factory with an empty GEMINI_API_KEY.
     res = client.post("/chat", json={"message": "hi"}, headers={**KEY, "Authorization": "Bearer t"})
     assert res.status_code == 503
 

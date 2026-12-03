@@ -173,7 +173,9 @@ public sealed class GradeEntryApiTests(SisApiFactory factory) : IClassFixture<Si
         var components = await factory.SetCurrentComponentsAsync("CSC 310", ("Midterm", 50, 40));
         var (sectionId, enrollments) = await factory.NewSectionAsync("CSC 310", [51081]);
         var client = await InstructorAsync();
-        await SaveAsync(client, sectionId, components[0], S(enrollments[0], 40));
+        var save = await SaveAsync(client, sectionId, components[0], S(enrollments[0], 40));
+        Assert.Equal(HttpStatusCode.Conflict, save.StatusCode);
+        Assert.Equal("weights_incomplete", await CodeAsync(save));
 
         var res = await client.PostAsync($"{Url}/{sectionId}/finalize", null);
 

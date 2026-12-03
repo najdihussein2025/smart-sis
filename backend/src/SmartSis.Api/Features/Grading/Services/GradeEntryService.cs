@@ -58,64 +58,70 @@ public sealed class GradeEntryService(
         return await RosterDtoAsync(section, component, ct);
     }
 
-    public async Task<ComponentRosterDto> SaveScoresAsync(int sectionId, int componentId, SaveScoresRequest request, CancellationToken ct)
-    {
-        var section = await OwnSectionAsync(sectionId, ct);
-        var component = await ComponentOfAsync(section, componentId, ct);
-        var roster = (await grading.RosterAsync(sectionId, ct)).ToDictionary(r => r.EnrollmentId);
-
-        if (IsFinalized([.. roster.Values]))
-            throw new BusinessRuleException("Grades for this section were already finalized, so scores can't change.", Finalized);
-
-        // Field errors (400): the enrollment must be an Enrolled student of this section, the score within 0 … max.
-        var failures = new List<ValidationFailure>();
-        for (var i = 0; i < request.Scores.Length; i++)
+    public Task<ComponentRosterDto> SaveScoresAsync(int sectionId, int componentId, SaveScoresRequest request, CancellationToken ct) =>
+        uow.ExecuteInTransactionAsync(async () =>
         {
-            var entry = request.Scores[i];
-            if (!roster.TryGetValue(entry.EnrollmentId, out var student))
-                failures.Add(new($"scores[{i}].enrollmentId", "This student isn't enrolled in this section."));
-            else if (student.Status != EnrollmentStatus.Enrolled)
-                failures.Add(new($"scores[{i}].enrollmentId", $"{student.FullName}'s grade is already final."));
-            else if (entry.Score > component.MaxGrade)
-                failures.Add(new($"scores[{i}].score", $"Enter a score between 0 and {component.MaxGrade:0.##}."));
-        }
-        if (failures.Count > 0) throw new ValidationException(failures);
+            var section = await OwnSectionAsync(sectionId, ct);
+            await grading.LockCourseAsync(section.CourseId, ct);
+            var components = await grading.ComponentsAsync(section.CourseId, section.TermId, ct);
+            var component = components.FirstOrDefault(c => c.Id == componentId)
+                ?? throw new NotFoundException($"This section has no grade component {componentId}.");
+            GradeComponentPolicy.RequireComplete(components.Select(c => c.Weight));
+            var roster = (await grading.RosterAsync(sectionId, ct)).ToDictionary(r => r.EnrollmentId);
 
-        var ids = request.Scores.Select(s => s.EnrollmentId).ToList();
-        var existing = (await grading.GradesAsync(ids, componentId, ct)).ToDictionary(g => g.EnrollmentId);
-        var now = clock.GetUtcNow().UtcDateTime;
-        foreach (var entry in request.Scores)
-        {
-            existing.TryGetValue(entry.EnrollmentId, out var grade);
-            if (entry.Score is null)
-            {
-                if (grade is not null) grading.Remove(grade);
-                continue;
-            }
-            if (grade is null)
-            {
-                // Rule G2: one grade per enrollment per component (also a unique index).
-                grade = new StudentGrade { EnrollmentId = entry.EnrollmentId, ComponentId = componentId };
-                grading.Add(grade);
-            }
-            else if (grade.Score == entry.Score.Value)
-            {
-                continue;
-            }
-            grade.Score = entry.Score.Value;
-            grade.GradedBy = me.UserId;
-            grade.GradedAt = now;
-        }
+            if (IsFinalized([.. roster.Values]))
+                throw new BusinessRuleException("Grades for this section were already finalized, so scores can't change.", Finalized);
 
-        await uow.SaveChangesAsync(ct);
-        return await RosterDtoAsync(section, component, ct);
-    }
+            // Field errors (400): the enrollment must be an Enrolled student of this section, the score within 0 … max.
+            var failures = new List<ValidationFailure>();
+            for (var i = 0; i < request.Scores.Length; i++)
+            {
+                var entry = request.Scores[i];
+                if (!roster.TryGetValue(entry.EnrollmentId, out var student))
+                    failures.Add(new($"scores[{i}].enrollmentId", "This student isn't enrolled in this section."));
+                else if (student.Status != EnrollmentStatus.Enrolled)
+                    failures.Add(new($"scores[{i}].enrollmentId", $"{student.FullName}'s grade is already final."));
+                else if (entry.Score > component.MaxGrade)
+                    failures.Add(new($"scores[{i}].score", $"Enter a score between 0 and {component.MaxGrade:0.##}."));
+            }
+            if (failures.Count > 0) throw new ValidationException(failures);
+
+            var ids = request.Scores.Select(s => s.EnrollmentId).ToList();
+            var existing = (await grading.GradesAsync(ids, componentId, ct)).ToDictionary(g => g.EnrollmentId);
+            var now = clock.GetUtcNow().UtcDateTime;
+            foreach (var entry in request.Scores)
+            {
+                existing.TryGetValue(entry.EnrollmentId, out var grade);
+                if (entry.Score is null)
+                {
+                    if (grade is not null) grading.Remove(grade);
+                    continue;
+                }
+                if (grade is null)
+                {
+                    // Rule G2: one grade per enrollment per component (also a unique index).
+                    grade = new StudentGrade { EnrollmentId = entry.EnrollmentId, ComponentId = componentId };
+                    grading.Add(grade);
+                }
+                else if (grade.Score == entry.Score.Value)
+                {
+                    continue;
+                }
+                grade.Score = entry.Score.Value;
+                grade.GradedBy = me.UserId;
+                grade.GradedAt = now;
+            }
+
+            await uow.SaveChangesAsync(ct);
+            return await RosterDtoAsync(section, component, ct);
+        }, ct);
 
     public async Task<FinalizeResultDto> FinalizeAsync(int sectionId, CancellationToken ct)
     {
         var section = await OwnSectionAsync(sectionId, ct);
         return await uow.ExecuteInTransactionAsync(async () =>
         {
+            await grading.LockCourseAsync(section.CourseId, ct);
             var components = await grading.ComponentsAsync(section.CourseId, section.TermId, ct);
             var roster = await grading.RosterAsync(sectionId, ct);
             var active = roster.Where(r => r.Status == EnrollmentStatus.Enrolled).ToList();

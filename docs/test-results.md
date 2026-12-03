@@ -1,5 +1,48 @@
 # Final regression results (T80, AB#147)
 
+### December 3 live Gemini follow-up
+
+Subsequent diagnosis at `ff7f911` found four `503 Service Unavailable` responses in the HTTP logs for Google's generation endpoint. The original logs did not retain the JSON error body. Two student-scoped diagnostics then used the deployed AI-service code path with the same model and one request each. Both produced relevant live answers (general assistant and enrolled CSC 210 tutor). These calls exercised generation inside the container without writing conversations or replaying the browser workflow. Live multi-turn tool execution was outside this check. Mock-transport regression tests cover tool replay and bounded 503 recovery across tool rounds.
+
+After the project owner confirmed free allocation for `gemini-3.1-flash-lite`, the AI container was recreated with the key and confirmation flag. Both services pointed to `SmartSisDemo20261204`. Five model requests were observed for student 3001 through the Compose web gateway.
+
+| Feature | Gemini HTTP results | Student-facing result |
+|---|---|---|
+| Career recommendations | 200 | Three ranked careers and a 527-character explanation with source `Ai`. Live generation verified. |
+| Academic assistant | 503 twice | The application returned its unavailable message (409). Live answer unverified. |
+| CSC 210 tutoring | 503 twice | The application returned its unavailable message (409). Live answer unverified. |
+
+The earlier disabled-provider results below describe the pre-configuration run.
+
+## December 3 release verification for the December 4 demo
+
+Tested the application at `4737cb1` with the Compose database selector in this release. Docker Desktop built the API, React and Python images. SQL Server 2022 reported healthy. Both service health endpoints and the web root returned 200. Startup instructions are in the [README](../README.md#december-4-presentation-on-the-prepared-workstation).
+
+| Check | Result |
+|---|---|
+| SQL Server LocalDB role smoke, newly seeded database | 194 requests, 0 unexpected statuses |
+| Deep SQL flows on the same isolated database | Grade finalization assigned three B grades. All three transcripts showed cumulative GPA 3.0. Attendance finished with 10 sessions for section 2. |
+| Targeted Edge regression on isolated LocalDB | 6 passed, 0 failed. Concurrent grading weights, instructor grade entry and attendance, catalog/cart/enroll/schedule, swap/drop at 360px, assessment and top careers |
+| Built Compose stack, Edge on Windows | 3 role checks passed. Student saw the swap dialog, three ranked careers, the standard explanation, and the unconfigured assistant alert. Instructor opened Attendance. Admin opened Terms. |
+| Python, API and Docker SQL integration | AI retrieved a matching seeded policy passage from SQL. Student assistant and enrolled-course tutor requests returned the expected configuration message. Anonymous chat/recommendations returned 401, instructor/admin calls returned 403, and Python rejected direct chat without the service key. |
+| Local load fixture | Five seats filled in 100 attempts. The initial short run had two empty measurement windows. Both endpoints completed the repeat. [Results and commands](performance.md#december-3-presentation-check) |
+
+The presentation uses the separate `SmartSisDemo20261204` database. Its add/drop window covers December 4. Student 3001 holds CSC 210 A and has CSC 210 B in the cart. The older `SmartSis` term had an expired add/drop window. The existing SQL volume was retained.
+
+**Commands used.** The SQL scripts below write simulated data. Port 5193 served a newly created LocalDB database for this run. The Edge suite used its separate E2E database.
+
+```powershell
+# Repository root, with the isolated release API running
+ai-service/.venv/Scripts/python.exe tools/smoke/smoke.py --base http://127.0.0.1:5193
+ai-service/.venv/Scripts/python.exe tools/smoke/deep_flows.py --base http://127.0.0.1:5193
+Set-Location frontend
+$env:E2E_DB = 'Server=(localdb)\MSSQLLocalDB;Database=SmartSisReleaseE2E20261202;Trusted_Connection=True;TrustServerCertificate=True'
+$env:E2E_WORKERS = '2'
+npm.cmd run e2e -- --project=msedge --grep 'component additions|grading: pick section|attendance: 3 steps|swap and drop|career assessment:|catalog → course'
+```
+
+**Prior checkpoint evidence.** The release build passed 989 backend tests, 351 frontend tests, 59 offline AI-service tests and all 24 Edge tests. The TC_01–TC_114 mapping below records 86 direct passes, 24 redesigned passes and four inapplicable cases. December 3 verification covered the critical flows above. A fresh manual walkthrough of all 114 cases, real Safari, production latency, and live Gemini responses remain unverified. No API key or confirmed free allocation was available. No model request was sent.
+
 Sprint 6 hardening, PB-23 Browser compatibility. Run on 15 Nov 2026, branch `feature/p8-browser-regression`,
 Windows 11, .NET 10, Node with Playwright 1.65.1, Python 3.14, SQL Server LocalDB 15.0 for the e2e database.
 

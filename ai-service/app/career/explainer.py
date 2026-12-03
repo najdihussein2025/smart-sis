@@ -8,18 +8,12 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
-import anthropic
-
 from app.career.schemas import CareerExplainRequest, CareerExplainResponse
+from app.chat.agent import LlmNotConfigured, LlmUnavailable
 from app.config import Settings
+from app.gemini import GeminiLlm
 
 logger = logging.getLogger(__name__)
-
-DEFAULT_MODEL = "claude-opus-5-5"
-
-# Models that accept server-side refusal fallbacks and effort (see the Anthropic docs). Others get a plain request.
-_FALLBACK_MODELS = {"claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5", "claude-fable-5-2", "claude-fable-5-1"}
-_FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
 SYSTEM_PROMPT = (
     "You are a friendly career advisor at Antonine University. A rule-based system has already matched a student to "
@@ -71,40 +65,18 @@ def _join(items: list[str]) -> str:
     return f"{', '.join(items[:-1])} and {items[-1]}"
 
 
-def call_anthropic(settings: Settings, system: str, prompt: str) -> str | None:
-    """One Messages API call. Returns the text, or None when the model refused or wrote nothing."""
-    client = anthropic.Anthropic(api_key=settings.llm_api_key, timeout=15.0, max_retries=0)
-    model = settings.llm_model or DEFAULT_MODEL
-    messages: list[anthropic.types.MessageParam] = [{"role": "user", "content": prompt}]
-
-    if model in _FALLBACK_MODELS:
-        # A short explanation needs little thinking; refusals fall back server-side to another model.
-        response: Any = client.beta.messages.create(
-            model=model,
-            max_tokens=2000,
-            system=system,
-            messages=messages,  # type: ignore[arg-type]
-            output_config={"effort": "low"},
-            betas=[_FALLBACK_BETA],
-            fallbacks="default",
-        )
-    else:
-        response = client.messages.create(model=model, max_tokens=2000, system=system, messages=messages)
-
-    if response.stop_reason == "refusal":
-        logger.warning("Career explanation refused by the model (request %s).", getattr(response, "_request_id", None))
-        return None
-    text = "".join(block.text for block in response.content if block.type == "text").strip()
-    return text or None
+def call_gemini(settings: Settings, system: str, prompt: str) -> str | None:
+    reply = GeminiLlm(settings).create(system, [{"role": "user", "content": prompt}], [])
+    return reply.text if reply.stop_reason == "end_turn" else None
 
 
 def explain(request: CareerExplainRequest, settings: Settings, llm: LlmCall | None = None) -> CareerExplainResponse:
     """Never raises because of the LLM: no key, an API error or an empty answer all give the built-in text."""
-    if settings.llm_api_key:
+    if settings.gemini_free_tier_confirmed and settings.gemini_api_key.get_secret_value().strip():
         try:
-            text = (llm or call_anthropic)(settings, SYSTEM_PROMPT, build_prompt(request))
+            text = (llm or call_gemini)(settings, SYSTEM_PROMPT, build_prompt(request))
             if text and text.strip():
                 return CareerExplainResponse(explanation=text.strip(), source="llm")
-        except anthropic.APIError as e:
+        except (LlmNotConfigured, LlmUnavailable) as e:
             logger.warning("Career explanation LLM call failed: %s", type(e).__name__)
     return CareerExplainResponse(explanation=fallback_text(request), source="fallback")

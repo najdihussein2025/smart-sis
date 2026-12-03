@@ -1,6 +1,6 @@
 """Text embeddings + float32 <-> varbinary packing (KnowledgeChunks.Embedding).
 
-Anthropic has no embeddings API, so the default embedder is self-contained and deterministic: a hashed bag of words
+The knowledge base embeds text locally using a hashed bag of words
 (unigrams + bigrams, sublinear term frequency, L2-normalised). No model download, no extra dependency, and the same text
 always gives the same vector, which keeps tests exact. It sits behind the `Embedder` protocol so a neural embedder can
 replace it later; after a swap, re-ingest the documents (search re-embeds chunks whose vector has the wrong size).

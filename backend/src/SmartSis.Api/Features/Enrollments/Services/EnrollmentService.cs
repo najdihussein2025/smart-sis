@@ -4,6 +4,7 @@ using SmartSis.Api.Features.Enrollments.Interfaces;
 using SmartSis.Api.Features.Enrollments.Models.Dtos;
 using SmartSis.Api.Features.Enrollments.Models.Entities;
 using SmartSis.Api.Features.Enrollments.Rules;
+using SmartSis.Api.Features.Grading.Interfaces;
 using SmartSis.Api.Features.Sections.Models.Entities;
 using SmartSis.Api.Features.Terms.Enums;
 using SmartSis.Api.Features.Terms.Models.Entities;
@@ -20,6 +21,7 @@ namespace SmartSis.Api.Features.Enrollments.Services;
 public sealed class EnrollmentService(
     IEnrollmentRepository enrollments,
     ICartService cart,
+    ITermResultService termResults,
     ICurrentUser me,
     IUnitOfWork uow,
     TimeProvider clock) : IEnrollmentService
@@ -127,6 +129,9 @@ public sealed class EnrollmentService(
     {
         var enrollment = await enrollments.FindAsync(enrollmentId, ct) ?? throw NotFoundException.For<Enrollment>(enrollmentId);
         enrollment.DropForAbsence(Now);
+        await UpdateCountingAttemptsAsync(enrollment, ct);
+        await uow.SaveChangesAsync(ct);
+        await termResults.RebuildAsync(enrollment.StudentId, ct);
         enrollments.Add(new EnrollmentAction
         {
             StudentId = enrollment.StudentId, Action = EnrollmentActionType.AutoDrop, FromSectionId = enrollment.SectionId,
@@ -139,10 +144,16 @@ public sealed class EnrollmentService(
         var enrollment = await enrollments.FindAsync(enrollmentId, ct) ?? throw NotFoundException.For<Enrollment>(enrollmentId);
         enrollment.Complete(finalPct, letterGrade, gradePoints);
 
-        // Rule G5: only the latest attempt of a course counts in the GPA.
+        await UpdateCountingAttemptsAsync(enrollment, ct);
+    }
+
+    private async Task UpdateCountingAttemptsAsync(Enrollment enrollment, CancellationToken ct)
+    {
+        // A late finalization from a previous term must not supersede a newer retake.
         var courseId = await enrollments.GetCourseIdAsync(enrollment.SectionId, ct);
-        foreach (var older in await enrollments.FindCountingAttemptsAsync(enrollment.StudentId, courseId, enrollment.Id, ct))
-            older.Supersede();
+        var attempts = await enrollments.GradedAttemptsNewestFirstAsync(enrollment.StudentId, courseId, enrollment.Id, ct);
+        for (var i = 0; i < attempts.Count; i++)
+            attempts[i].CountsInGpa = i == 0;
     }
 
     private async Task<StudentEnrollmentState> StateAsync(int studentId, CurrentTerm term, CancellationToken ct) => new(

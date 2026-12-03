@@ -55,8 +55,8 @@ public interface IEnrollmentRepository
 
     Task<int> GetCourseIdAsync(int sectionId, CancellationToken ct);
 
-    /// <summary>The student's other graded attempts (Completed or DroppedAbsence) of a course that still count in the GPA, tracked.</summary>
-    Task<List<Enrollment>> FindCountingAttemptsAsync(int studentId, int courseId, int exceptEnrollmentId, CancellationToken ct);
+    /// <summary>Graded attempts and the pending attempt of this course, tracked in academic order (newest first).</summary>
+    Task<List<Enrollment>> GradedAttemptsNewestFirstAsync(int studentId, int courseId, int pendingEnrollmentId, CancellationToken ct);
 
     void Add(Enrollment enrollment);
     void Add(EnrollmentAction action);

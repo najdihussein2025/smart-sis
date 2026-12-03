@@ -5,8 +5,9 @@ from typing import Annotated
 
 from fastapi import Depends, Header, HTTPException, status
 
-from app.chat.agent import ApiFactory, GeminiLlm, Llm
+from app.chat.agent import ApiFactory, Llm
 from app.clients.sis_api import SisApiClient
+from app.gemini import GeminiLlm
 from app.config import Settings, get_settings
 from app.rag.embeddings import Embedder, HashingEmbedder
 from app.rag.store import KnowledgeStore, SqlKnowledgeStore
@@ -32,7 +33,7 @@ def student_token(authorization: Annotated[str | None, Header()] = None) -> str:
 
 def get_llm_factory(settings: Annotated[Settings, Depends(get_settings)]) -> Callable[[], Llm]:
     """Creating the client raises LlmNotConfigured (→ 503) when there is no API key."""
-    return lambda: GeminiLlm(settings.gemini_api_key, settings.model, settings.llm_max_tokens)
+    return lambda: GeminiLlm(settings, retry_unavailable=True)
 
 
 def get_api_factory(settings: Annotated[Settings, Depends(get_settings)]) -> ApiFactory:

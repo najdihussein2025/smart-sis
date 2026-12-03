@@ -25,7 +25,10 @@ public sealed class StudentGradesService(IGradingRepository grading, ICurrentUse
 
         var courses = rows.Select(r =>
         {
-            var parts = components[r.CourseId]
+            var scheme = components[r.CourseId];
+            // Drafts may contain scores from earlier releases. Keep them for repair but do not publish them.
+            if (scheme.Sum(c => c.Weight) != GradeComponentPolicy.MaxTotalWeight) scheme = [];
+            var parts = scheme
                 .Select(c => (c, Score: scores.TryGetValue((r.EnrollmentId, c.Id), out var s) ? s : (decimal?)null))
                 .ToList();
             var progress = GradeCalculator.Progress(parts.Select(p => new ComponentScore(p.c.MaxGrade, p.c.Weight, p.Score)));

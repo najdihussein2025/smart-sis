@@ -75,7 +75,7 @@ describe('GradeComponentsPage', () => {
     expect(within(row).getByText('30%')).toBeInTheDocument()
     expect(within(row).getByText('4 entered')).toBeInTheDocument()
     expect(screen.getByText('Total weight 50% of 100%')).toBeInTheDocument()
-    expect(screen.getByText('50% left to assign')).toBeInTheDocument()
+    expect(screen.getByText('Draft · 50% left to assign')).toBeInTheDocument()
     expect(screen.getByRole('progressbar', { name: 'Total weight' })).toHaveAttribute('aria-valuenow', '50')
     // The current term is chosen by default.
     expect(screen.getByLabelText('Term')).toHaveValue('1')

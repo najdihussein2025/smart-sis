@@ -233,6 +233,8 @@ describe('InstructorGradingPage', () => {
     await scoreInput('Demo Student')
 
     expect(screen.getByRole('button', { name: /Finalize grades/ })).toBeDisabled()
+    expect(await scoreInput('Demo Student')).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Save scores' })).not.toBeInTheDocument()
     expect(screen.getByText(/the components add up to 80%, not 100%/)).toBeInTheDocument()
   })
 

@@ -40,12 +40,11 @@ public sealed class ChatService(
             history = messages.Where(m => m.Role != ChatRole.Tool).TakeLast(HistoryLimit)
                 .Select(m => new AiTurn(m.Role == ChatRole.User ? "user" : "assistant", m.Content)).ToList();
             if (context is { Mode: ChatMode.Tutor, CourseId: { } courseId })
-                course = await chats.GetCourseAsync(courseId, ct);
+                course = await RequireEnrollmentAsync(studentId, courseId, ct);
         }
         else if (request.Mode == ChatMode.Tutor)
         {
-            course = await chats.GetEnrolledCourseAsync(studentId, request.CourseId ?? 0, ct)
-                     ?? throw new BusinessRuleException("Tutoring is available for the courses you're enrolled in. Choose one of them.", "not_enrolled");
+            course = await RequireEnrollmentAsync(studentId, request.CourseId ?? 0, ct);
             context = new ConversationContext(ChatMode.Tutor, course.Id, course.Code, course.Name);
         }
         else
@@ -76,6 +75,10 @@ public sealed class ChatService(
 
         return new ChatReplyDto(Summary(conversation, context), userMessage.ToDto(), assistantMessage.ToDto());
     }
+
+    private async Task<TutorCourse> RequireEnrollmentAsync(int studentId, int courseId, CancellationToken ct) =>
+        await chats.GetEnrolledCourseAsync(studentId, courseId, ct)
+        ?? throw new BusinessRuleException("Tutoring is available for the courses you're enrolled in. Choose one of them.", "not_enrolled");
 
     public async Task<IReadOnlyList<ConversationSummaryDto>> ListAsync(CancellationToken ct) =>
         (await chats.ListAsync(me.UserId, ct))

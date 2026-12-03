@@ -148,7 +148,7 @@ export function InstructorGradingPage() {
             {section.data && !section.data.isFinalized && (weightsOff || dirty) && (
               <p id="finalize-reason" className="text-sm text-warning">
                 {weightsOff
-                  ? `Finalizing is off: the components add up to ${num(section.data.totalWeight)}%, not 100%. Ask the admin to complete them.`
+                  ? `Score entry and finalization are locked: the components add up to ${num(section.data.totalWeight)}%, not 100%. Ask the admin to complete them.`
                   : 'Save the scores you typed before finalizing.'}
               </p>
             )}
@@ -196,7 +196,7 @@ export function InstructorGradingPage() {
               ) : roster.isError ? (
                 <QueryError error={roster.error} onRetry={() => roster.refetch()} />
               ) : (
-                <ScoreSheet key={roster.data.component.id} roster={roster.data} onDirtyChange={setDirty} />
+                <ScoreSheet key={roster.data.component.id} roster={roster.data} schemeIncomplete={weightsOff} onDirtyChange={setDirty} />
               )}
             </>
           )}

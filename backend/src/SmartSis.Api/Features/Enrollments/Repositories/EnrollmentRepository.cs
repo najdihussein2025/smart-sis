@@ -85,10 +85,11 @@ public sealed class EnrollmentRepository(SisDbContext db) : IEnrollmentRepositor
     public Task<int> GetCourseIdAsync(int sectionId, CancellationToken ct) =>
         db.Set<Section>().Where(s => s.Id == sectionId).Select(s => s.CourseId).FirstAsync(ct);
 
-    public Task<List<Enrollment>> FindCountingAttemptsAsync(int studentId, int courseId, int exceptEnrollmentId, CancellationToken ct) =>
+    public Task<List<Enrollment>> GradedAttemptsNewestFirstAsync(int studentId, int courseId, int pendingEnrollmentId, CancellationToken ct) =>
         db.Set<Enrollment>()
-            .Where(e => e.StudentId == studentId && e.Section.CourseId == courseId && e.Id != exceptEnrollmentId && e.CountsInGpa
-                        && (e.Status == EnrollmentStatus.Completed || e.Status == EnrollmentStatus.DroppedAbsence))
+            .Where(e => e.StudentId == studentId && e.Section.CourseId == courseId && (e.Id == pendingEnrollmentId
+                        || e.Status == EnrollmentStatus.Completed || e.Status == EnrollmentStatus.DroppedAbsence))
+            .OrderByDescending(e => e.Section.Term.StartDate).ThenByDescending(e => e.Section.TermId).ThenByDescending(e => e.Id)
             .ToListAsync(ct);
 
     public void Add(Enrollment enrollment) => db.Set<Enrollment>().Add(enrollment);

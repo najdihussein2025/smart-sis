@@ -125,6 +125,7 @@ Each term has two windows:
 - The **admin** defines grade components per course per term; the **instructor** fills in the scores.
 - Final percentage = weighted sum of components, **rounded to the nearest whole number**, then looked up in the grade scale.
 - **Retakes:** only the **latest** completed attempt counts in the GPA.
+- **Draft components:** Admins may build the scheme one component at a time. Score entry and student component results open when the total reaches exactly 100%. Once scores exist, edits must preserve the 100% total.
 - **Finalizing:** the instructor finalizes a section once the components weigh exactly 100% and every score is entered (a missing score is never treated as 0). Each student is then completed with their final %, letter and grade points, and the term results are rebuilt.
 - **Term GPA** shows the grades earned in that term; the **cumulative GPA** uses the latest attempt of each course. GPAs are rounded to 2 decimals.
 - GPA is on a **4.0 scale**:
@@ -329,6 +330,7 @@ Background jobs inside the API: email outbox, absence alerts, GPA rebuild
 ```
 - The **.NET API owns all business data and rules**. Nothing else writes to the core tables.
 - The **Python service only does AI**. It reads student data by calling the .NET API with the student's JWT, so it can only ever see that student's data. It writes only to `KnowledgeChunks`.
+- **Model provider:** The Python service calls the Gemini Developer API (`gemini-3.1-flash-lite`) for chat, tutoring and career explanations after the operator confirms project free quota. Career rankings and knowledge embeddings are computed locally. See the [presentation setup](../README.md#gemini-for-the-presentation).
 - **Chat flow:** React → .NET `/api/chat` → .NET forwards message + history + JWT to Python → the LLM calls tools (my grades, my schedule) through the .NET API and searches the knowledge base → answer returns to .NET → .NET saves both messages.
 
 ### 6.3 Why this architecture (for the review)
