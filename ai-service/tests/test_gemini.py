@@ -115,6 +115,42 @@ def test_safety_refusal_and_quota_use_labelled_career_fallback(provider):
         assert "Data Scientist" in res.json()["explanation"]
 
 
+def unavailable():
+    return httpx.Response(503, json={"error": {"status": "UNAVAILABLE", "message": "Service unavailable"}})
+
+
+def test_tutor_recovers_after_two_503s(provider, monkeypatch):
+    client, sent, replies, _ = provider
+    delays = []
+    monkeypatch.setattr("app.gemini.time.sleep", delays.append)
+    replies.extend([unavailable(), unavailable(), candidate({"text": "A stack is last-in, first-out."})])
+    result = client.post("/chat", headers=HEADERS, json={
+        "mode": "tutor", "course": {"code": "CSC 210", "name": "Data Structures"}, "message": "Explain stacks",
+    })
+    assert result.json()["answer"] == "A stack is last-in, first-out."
+    assert len(sent) == 3 and sent[0] == sent[1] == sent[2]
+    assert len(delays) == 2 and 1 <= delays[0] <= 1.5 and 2 <= delays[1] <= 2.5
+
+
+def test_chat_retry_budget_is_shared_across_tool_rounds(provider, monkeypatch):
+    client, sent, replies, sis = provider
+    monkeypatch.setattr("app.gemini.time.sleep", lambda _: None)
+    call = {"functionCall": {"id": "one", "name": "get_my_schedule", "args": {}}}
+    replies.extend([unavailable(), candidate(call), unavailable(), unavailable()])
+    result = client.post("/chat", headers=HEADERS, json={"message": "My schedule?"})
+    assert result.status_code == 502
+    assert len(sent) == 4
+    assert sis.calls == [("/api/schedule/my", "Bearer student-only")]
+
+
+def test_career_keeps_single_attempt_on_503(provider):
+    client, sent, replies, _ = provider
+    replies.append(unavailable())
+    result = client.post("/career/explain", headers=HEADERS, json=CAREER_REQUEST)
+    assert result.json()["source"] == "fallback"
+    assert len(sent) == 1
+
+
 @pytest.mark.parametrize("key,confirmed", [("", True), ("dummy-test-key", False)])
 def test_no_provider_requests_without_key_and_quota_confirmation(provider, monkeypatch, key, confirmed):
     client, sent, _, _ = provider

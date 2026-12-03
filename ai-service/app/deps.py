@@ -33,7 +33,7 @@ def student_token(authorization: Annotated[str | None, Header()] = None) -> str:
 
 def get_llm_factory(settings: Annotated[Settings, Depends(get_settings)]) -> Callable[[], Llm]:
     """Creating the client raises LlmNotConfigured (→ 503) when there is no API key."""
-    return lambda: GeminiLlm(settings)
+    return lambda: GeminiLlm(settings, retry_unavailable=True)
 
 
 def get_api_factory(settings: Annotated[Settings, Depends(get_settings)]) -> ApiFactory:

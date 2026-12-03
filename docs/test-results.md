@@ -2,6 +2,8 @@
 
 ### December 3 live Gemini follow-up
 
+Subsequent diagnosis at `ff7f911` found four `503 Service Unavailable` responses in the HTTP logs for Google's generation endpoint. The original logs did not retain the JSON error body. Two student-scoped diagnostics then used the deployed AI-service code path with the same model and one request each. Both produced relevant live answers (general assistant and enrolled CSC 210 tutor). These calls exercised generation inside the container without writing conversations or replaying the browser workflow. Live multi-turn tool execution was outside this check. Mock-transport regression tests cover tool replay and bounded 503 recovery across tool rounds.
+
 After the project owner confirmed free allocation for `gemini-3.1-flash-lite`, the AI container was recreated with the key and confirmation flag. Both services pointed to `SmartSisDemo20261204`. Five model requests were observed for student 3001 through the Compose web gateway.
 
 | Feature | Gemini HTTP results | Student-facing result |

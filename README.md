@@ -50,7 +50,7 @@ Chat, course tutoring and career explanations use the Gemini Developer API throu
 3. Choose **Create API key** for that exact project. Edit the existing root `.env` locally, add `GEMINI_API_KEY` with the key, then set `GEMINI_FREE_TIER_CONFIRMED=true`. Run `docker compose --profile ai up -d ai` to apply the configuration. Native Python runs use `ai-service/.env`. [API keys](https://aistudio.google.com/apikey)
 4. Sign in as a student. Ask the assistant about your schedule, then choose an enrolled course in Tutor mode and ask for a concept explanation. On the career page, an AI-written explanation has its own label.
 
-The confirmation records the operator's check. Google controls the project's tier and remaining quota. Set the flag back to `false` when changing projects or billing status, and recreate the AI container. There is one fixed model, one attempt per generation and no alternate provider. The browser calls the authenticated ASP.NET API. Only the Python service receives the Gemini key.
+The confirmation records the operator's check. Google controls the project's tier and remaining quota. Set the flag back to `false` when changing projects or billing status, and recreate the AI container. Chat and tutoring share a limit of two extra attempts per student message across all tool rounds, only for a Gemini HTTP 503. The delays start at one and two seconds, each with up to half a second of random jitter. Career explanations keep their single attempt and standard fallback. The browser calls the authenticated ASP.NET API. Only the Python service receives the Gemini key.
 
 ## Run natively (Windows)
 

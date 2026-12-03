@@ -1,5 +1,8 @@
 """Gemini Developer API adapter for the SIS tool loop and career explanations."""
 
+import logging
+import random
+import time
 from typing import Any
 
 import httpx
@@ -9,6 +12,8 @@ from google.genai import errors, types
 
 from app.chat.agent import FreeQuotaUnavailable, LlmNotConfigured, LlmReply, LlmUnavailable, ToolCall
 from app.config import GEMINI_MODEL, Settings
+
+log = logging.getLogger(__name__)
 
 
 def _contents(messages: list[dict[str, Any]]) -> list[types.Content]:
@@ -33,10 +38,12 @@ def _contents(messages: list[dict[str, Any]]) -> list[types.Content]:
 
 
 class GeminiLlm:
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, *, retry_unavailable: bool = False) -> None:
         if not settings.gemini_api_key.get_secret_value().strip() or not settings.gemini_free_tier_confirmed:
             raise LlmNotConfigured("Set a Gemini key and confirm the project's free quota.")
         self._settings = settings
+        # One instance per incoming message, shared by all of its tool rounds.
+        self._retries_left = 2 if retry_unavailable else 0
 
     def create(self, system: str, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> LlmReply:
         declarations = [
@@ -59,7 +66,18 @@ class GeminiLlm:
                     timeout=15_000, retry_options=types.HttpRetryOptions(attempts=1),
                 ),
             ) as client:
-                response = client.models.generate_content(model=GEMINI_MODEL, contents=_contents(messages), config=config)
+                contents = _contents(messages)
+                while True:
+                    try:
+                        response = client.models.generate_content(model=GEMINI_MODEL, contents=contents, config=config)
+                        break
+                    except errors.APIError as ex:
+                        if ex.code != 503 or self._retries_left == 0:
+                            raise
+                        delay = 2 ** (2 - self._retries_left) + random.uniform(0, 0.5)
+                        self._retries_left -= 1
+                        log.warning("Gemini returned HTTP 503. Retrying in %.2f seconds.", delay)
+                        time.sleep(delay)
         except errors.APIError as ex:
             if ex.code == 429:
                 raise FreeQuotaUnavailable("Gemini quota unavailable.") from None
