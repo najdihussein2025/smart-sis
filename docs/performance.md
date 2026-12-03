@@ -3,6 +3,25 @@
 Load test of the Smart SIS API on a developer machine. Tool: `tools/load/loadtest.mjs` (autocannon 7.15.0).
 Raw numbers: `tools/load/results/*.json`. Simulated data only (SR-23).
 
+## December 3 presentation check
+
+Release API on loopback with SQL Server LocalDB and the existing `SmartSisReleasePerf20261202` fixture from `tools/load/university-fixture.sql` (5,000 simulated students, 25,000 historical enrollments, 50,000 scores). The runner used 100 student accounts. The Compose build and Edge checks overlapped the first run on the same workstation.
+
+| Measurement | Outcome |
+|---|---|
+| 100 simultaneous enrollments for 5 seats | 5 enrolled, 5 seats taken, 75 full-section refusals, 20 duplicate-course refusals, zero HTTP 5xx |
+| 14 endpoints at 10 connections, 5 seconds each | 8,827 completed requests, zero non-2xx or recorded errors. **Run failed** because announcements and admin charges completed zero requests in their measurement windows. Schedule p99 was 1,777 ms. |
+| Both affected endpoints, same concurrency, 25 seconds each | Announcements completed 11,951 requests (p99 44 ms). Admin charges completed 3,565 (p99 173 ms). Zero non-2xx, errors or timeouts. |
+
+Commands from `tools/load`, with the release API pointed at the separate load database:
+
+```powershell
+node loadtest.mjs --base http://127.0.0.1:5192 --users 100 --connections 10 --duration 5 --race-capacity 5 --out results/demo-5000.json
+node loadtest.mjs --base http://127.0.0.1:5192 --users 100 --connections 10 --duration 25 --skip-race true --only 'GET /api/announcements,GET /api/admin/finance/charges' --out results/demo-5000-recheck.json
+```
+
+These measurements cover a bounded local run. Production latency and capacity remain unverified. The repository specifies no numeric latency acceptance target.
+
 ## Method
 - API: `dotnet run -c Release --no-launch-profile` on `127.0.0.1`, SQL Server LocalDB, fresh database per run
   (migrations + dev seed, `AiService:BaseUrl` pointed at an unused port).

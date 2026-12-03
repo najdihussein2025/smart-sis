@@ -1,0 +1,42 @@
+{
+  "when": "2026-12-03T10:28:55.347Z",
+  "base": "http://127.0.0.1:5192",
+  "users": 100,
+  "connections": 10,
+  "durationSec": 25,
+  "machine": {
+    "cpus": 16,
+    "cpu": "12th Gen Intel(R) Core(TM) i7-12650H",
+    "memGb": 16,
+    "platform": "Windows_NT 10.0.26300"
+  },
+  "race": null,
+  "endpoints": [
+    {
+      "endpoint": "GET /api/announcements",
+      "connections": 10,
+      "requests": 11951,
+      "rps": 478.04,
+      "p50": 19,
+      "p90": 27,
+      "p99": 44,
+      "max": 195,
+      "non2xx": 0,
+      "errors": 0,
+      "errorPct": 0
+    },
+    {
+      "endpoint": "GET /api/admin/finance/charges",
+      "connections": 10,
+      "requests": 3565,
+      "rps": 142.6,
+      "p50": 59,
+      "p90": 116,
+      "p99": 173,
+      "max": 237,
+      "non2xx": 0,
+      "errors": 0,
+      "errorPct": 0
+    }
+  ]
+}

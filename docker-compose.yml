@@ -30,7 +30,7 @@ services:
     environment:
       # Development = applies migrations + seeds simulated data on start, enables /scalar.
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__Sis: "Server=db,1433;Database=SmartSis;User Id=sa;Password=${SA_PASSWORD};TrustServerCertificate=True;Encrypt=True"
+      ConnectionStrings__Sis: "Server=db,1433;Database=${SIS_DATABASE:-SmartSis};User Id=sa;Password=${SA_PASSWORD};TrustServerCertificate=True;Encrypt=True"
       Jwt__Key: ${JWT_KEY:?Set JWT_KEY in .env (32+ characters)}
       Frontend__BaseUrl: "http://localhost:${WEB_PORT:-3000}"
       Seed__DevData: "true"
@@ -65,7 +65,7 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_FREE_TIER_CONFIRMED: "${GEMINI_FREE_TIER_CONFIRMED:-false}"
       # Only for KnowledgeChunks (write on /ingest, read on search). Same database as the API.
-      SQL_CONNECTION_STRING: "Server=db,1433;Database=SmartSis;User Id=sa;Password=${SA_PASSWORD};TrustServerCertificate=True"
+      SQL_CONNECTION_STRING: "Server=db,1433;Database=${SIS_DATABASE:-SmartSis};User Id=sa;Password=${SA_PASSWORD};TrustServerCertificate=True"
     ports:
       - "127.0.0.1:${AI_PORT:-8000}:8000"
     depends_on:

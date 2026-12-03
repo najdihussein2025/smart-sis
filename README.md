@@ -25,6 +25,22 @@ docker compose --profile ai ps
 
 Open [Smart SIS](http://localhost:3000). Default ports are 3000 for the web app, 5080 for the API, 8000 for AI health and 14333 for SQL Server. The API applies the committed migrations and seeds simulated data in Development. Stop with `docker compose --profile ai stop`.
 
+### December 4 presentation on the prepared workstation
+
+Use the separate, seeded presentation database on the existing SQL volume. Keep the following commands in the same PowerShell session. The built local images are sufficient on presentation day.
+
+```powershell
+Set-Location C:\dev\smart-sis
+docker desktop start
+$env:SIS_DATABASE = 'SmartSisDemo20261204'
+docker compose --profile ai up -d --no-build --pull never
+docker compose --profile ai ps
+(Invoke-WebRequest -UseBasicParsing http://localhost:5080/health).StatusCode
+(Invoke-WebRequest -UseBasicParsing http://localhost:8000/health).StatusCode
+```
+
+Open [the web app](http://localhost:3000). On a fresh workstation build the images first with `docker compose --profile ai build`. For a newly seeded demonstration database, use Admin → Terms to set non-overlapping enrollment and add/drop windows, with add/drop open during the presentation. Both API and AI use the database selected by `SIS_DATABASE`. Its default is `SmartSis`.
+
 ### Gemini for the presentation
 
 Chat, course tutoring and career explanations use the Gemini Developer API through Google's Python SDK. The assessment, ranking and roadmap run in Smart SIS. With generation disabled, recommendations still display the standard explanation. Demo accounts contain simulated academic records.
