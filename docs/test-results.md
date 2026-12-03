@@ -1,5 +1,17 @@
 # Final regression results (T80, AB#147)
 
+### December 3 live Gemini follow-up
+
+After the project owner confirmed free allocation for `gemini-3.1-flash-lite`, the AI container was recreated with the key and confirmation flag. Both services pointed to `SmartSisDemo20261204`. Five model requests were observed for student 3001 through the Compose web gateway.
+
+| Feature | Gemini HTTP results | Student-facing result |
+|---|---|---|
+| Career recommendations | 200 | Three ranked careers and a 527-character explanation with source `Ai`. Live generation verified. |
+| Academic assistant | 503 twice | The application returned its unavailable message (409). Live answer unverified. |
+| CSC 210 tutoring | 503 twice | The application returned its unavailable message (409). Live answer unverified. |
+
+The earlier disabled-provider results below describe the pre-configuration run.
+
 ## December 3 release verification for the December 4 demo
 
 Tested the application at `4737cb1` with the Compose database selector in this release. Docker Desktop built the API, React and Python images. SQL Server 2022 reported healthy. Both service health endpoints and the web root returned 200. Startup instructions are in the [README](../README.md#december-4-presentation-on-the-prepared-workstation).
