@@ -10,8 +10,15 @@ export async function login(page: Page, universityId: number, password = PASSWOR
   await expect(page).not.toHaveURL(/\/login$/)
 }
 
-/** Opens a page from the sidebar (desktop layout), like a user would. */
+/** On a phone the navigation, profile link and "Sign out" are in a drawer: open it. On desktop they are always there. */
+export async function openMenuOnPhone(page: Page) {
+  const menu = page.getByRole('button', { name: 'Open menu' })
+  if (await menu.isVisible()) await menu.click()
+}
+
+/** Opens a page from the navigation like a user would: the sidebar on desktop, the "Open menu" drawer on a phone. */
 export async function openNav(page: Page, area: 'Student' | 'Instructor' | 'Admin', label: string) {
+  await openMenuOnPhone(page)
   await page.getByRole('navigation', { name: `${area} navigation` }).getByRole('link', { name: label, exact: true }).click()
 }
 

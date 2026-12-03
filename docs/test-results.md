@@ -97,7 +97,7 @@ E2E per browser (22 specs each, real API on SQL Server LocalDB, production build
 
 On a busy machine use `E2E_WORKERS=2` (default 4): every browser shares one API and one LocalDB.
 
-Not covered: real Safari on macOS / iOS (WebKit on Windows is the closest available), mobile viewports (360 px), and
+Not covered: real Safari on macOS / iOS (WebKit on Windows is the closest available; see `docs/safari-checklist.md`), and
 the AI service answering for real (no LLM key in tests; the e2e checks the friendly "not available" path).
 
 ## 3. TC_01 to TC_114
@@ -257,7 +257,7 @@ F = Firefox, W = WebKit, E = Edge. "n/a" = no browser involved (server rule).
 | Support request: submit, see admin reply, reply in the thread | E2E `student.spec` support | ✔ | ✔ | ✔ | ✔ |
 | Assistant page renders; AI service down → friendly message | E2E `student.spec` assistant; API chat tests | ✔ | ✔ | ✔ | ✔ |
 | Career quiz (all questions) → top 3 careers, fallback explanation | E2E `student.spec` career; API career tests; Unit `CareerScoringTests` | ✔ | ✔ | ✔ | ✔ |
-| Swap and drop | API `EnrollmentApiTests`; Unit `SwapPolicyTests`; UI `CartPage.test` (not in e2e: the e2e term is in its enrollment window, where drop is closed) | n/a | | | |
+| Swap and drop (add/drop window) | E2E `adddrop.spec`: swap a cart section for the enrolled one (seats follow: A 5 of 5, B 4 of 5), drop through the confirmation dialog (Cancel keeps it, confirm drops, seat back, section can be added again). The spec makes its own term (enrollment over, add/drop open) and runs in its own `adddrop-*` projects, one browser at a time, after the main projects; API `EnrollmentApiTests`; Unit `SwapPolicyTests`; UI `CartPage.test` | ✔ | ✔ | ✔ | ✔ |
 
 ### Instructor
 | Requirement | Evidence | C | F | W | E |
@@ -297,3 +297,38 @@ covered by the backend tests (rules unit tests per `Rules/` class, integration t
 No browser-specific app bug was found: forms, the custom DD/MM/YYYY `DateField`, native selects, dialogs, `Intl`
 date/money formatting and the layout behaved the same in Chromium, Firefox, WebKit and Edge. A scan for newer JS APIs
 (`structuredClone`, `toSorted`, `Object.groupBy`, `Intl.Segmenter`, …) found none in `src/`.
+
+## 6. Phone viewport, 360 x 800 (T83, AB#150)
+
+Playwright project `mobile-chromium` (Chromium in phone mode, 360 x 800, touch). It runs all the student, instructor and
+admin journeys of the main specs, plus `e2e/mobile.spec.ts`, which only runs here:
+
+| Check | Result |
+|---|---|
+| Student: every page in the menu, with data on it (enrolled section, charge) | No sideways scroll, no control cut off |
+| Instructor: every page in the menu | Same |
+| Admin: every page in the menu | Same |
+| Admin create dialogs (term, user, course, section) fit the screen and Cancel is reachable | Pass |
+| The checker itself: a wide page and a cut-off button are flagged (negative control) | Pass |
+| Main journeys on the phone (auth, student, instructor, admin specs) | 21 / 21 after the test changes below |
+
+Per page, the spec fails if the page scrolls sideways, or if a button, link or field lies past the screen edge outside a
+block that scrolls on purpose. A full-page screenshot of every page is attached to the HTML report. Reading them found no
+overflow or hidden control. The only things off screen are the tab strips of Admin Career ("Careers & roadmaps",
+"Course tags") and the Schedule day tabs, which scroll sideways by design.
+
+Fixes: no app change was needed. The test helpers did assume a desktop: `openNav` and the sign-out and role-landing tests
+looked for the sidebar, which on a phone is behind "Open menu". They now open the drawer first (`openMenuOnPhone`).
+The `slot()` helper got a fifth time slot so the phone project doesn't clash with Chromium on rooms and instructors.
+
+## 7. Live AI run (T81, AB#148): blocked, not run
+
+`LLM_API_KEY` and `LLM_MODEL` are empty in `.env` and not set in the environment, so the AI service could not be run
+against a real model. Nothing was simulated or marked passed. The service itself is covered by its 49 pytest tests
+(fake LLM). To run it: put a key in `.env`, start the stack, then test personal questions, a knowledge-base question after
+uploading a policy document, tutoring mode, and student A asking about student B (must get nothing). Record the prompts here.
+
+## 8. Real Safari (T85, AB#152)
+
+Manual: `docs/safari-checklist.md` has the 20-row checklist and the commands to open the build from an iPhone or Mac.
+Not done yet.
